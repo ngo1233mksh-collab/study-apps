@@ -3,6 +3,121 @@ const Logic = (function () {
   const isObj = (v) => v && typeof v === "object" && !Array.isArray(v);
   const httpsOk = (r) => r && typeof r.url === "string" && /^https:\/\//.test(r.url) && r.title;
 
+  // ---------- 組み合わせ問題（イ・ロ・ハ・ニ） ----------
+  const KANA = ["イ", "ロ", "ハ", "ニ"];
+  const sameSet = (a, b) => a.length === b.length && a.every((x) => b.indexOf(x) >= 0);
+  const correctMarks = (q) => q.statements.map((s, i) => (s.ok ? KANA[i] : null)).filter(Boolean);
+  // 正しい記述の集まりと同じ組み合わせの番号（なければ -1）
+  const comboAnswer = (q) => q.combos.findIndex((c) => sameSet(c, correctMarks(q)));
+  const comboLabel = (c) => c.join("、");
+
+  // ---------- 計算問題（数値を変えて毎回作る） ----------
+  // 前提：標準状態 0℃・0.1013MPa、1mol = 22.4L（1kmol = 22.4m3）、R = 8.31 J/(mol·K)、絶対温度 = ℃ + 273
+  const GAS = { "水素": 2, "メタン": 16, "アンモニア": 17, "窒素": 28, "酸素": 32, "アルゴン": 40, "二酸化炭素": 44, "プロパン": 44, "ブタン": 58 };
+  const pick = (rand, list) => list[Math.floor(rand() * list.length)];
+  const between = (rand, lo, hi, step) => {
+    const n = Math.round((hi - lo) / step);
+    return Number((lo + Math.floor(rand() * (n + 1)) * step).toFixed(3));
+  };
+  // 答えの丸め：100未満は有効数字2けた、100以上は整数
+  const fmt = (x) => (Math.abs(x) >= 100 ? String(Math.round(x)) : String(Number(x.toPrecision(2))));
+  // 正解と、よくある間違い（係数違い）から、重ならない5つの選択肢を作り、小さい順に並べる
+  function choicesFor(correct, wrongs, unit) {
+    const right = fmt(correct);
+    const set = [right];
+    wrongs.concat([0.5, 2, 0.8, 1.25, 0.1, 10, 1.5, 0.67, 3, 0.33].map((f) => correct * f)).forEach((w) => {
+      if (set.length < 5 && isFinite(w) && w > 0 && set.indexOf(fmt(w)) < 0) set.push(fmt(w));
+    });
+    const sorted = set.slice().sort((a, b) => Number(a) - Number(b));
+    return { choices: sorted.map((c) => c + unit), answer: sorted.indexOf(right) };
+  }
+  const CALC = {
+    stdVolumeToMass: {
+      title: "標準状態の体積から質量",
+      solve: (p) => fmt((p.vol / 22.4) * GAS[p.gas]),
+      make(rand) {
+        const p = { gas: pick(rand, ["アンモニア", "窒素", "酸素", "二酸化炭素", "メタン", "プロパン"]), vol: between(rand, 1, 12, 0.1) };
+        const M = GAS[p.gas], ans = (p.vol / 22.4) * M;
+        return Object.assign({ params: p, unit: " kg",
+          question: "標準状態で " + p.vol + " m³ の体積を占める気体の" + p.gas + "の質量はおよそいくらか。理想気体として計算せよ。",
+          explanation: p.gas + "の分子量は " + M + "。標準状態で 1 kmol は 22.4 m³ なので、物質量は " + p.vol + " ÷ 22.4 ≒ " + fmt(p.vol / 22.4) +
+            " kmol。質量は 物質量 × 分子量 = " + fmt(p.vol / 22.4) + " × " + M + " ≒ " + fmt(ans) + " kg。" }, choicesFor(ans, [p.vol * 22.4 / M, p.vol * M / 22.4 / 10], " kg"));
+      }
+    },
+    massToStdVolume: {
+      title: "質量から標準状態の体積",
+      solve: (p) => fmt((p.mass / GAS[p.gas]) * 22.4),
+      make(rand) {
+        const p = { gas: pick(rand, ["窒素", "酸素", "二酸化炭素", "プロパン", "アルゴン"]), mass: between(rand, 2, 30, 0.5) };
+        const M = GAS[p.gas], ans = (p.mass / M) * 22.4;
+        return Object.assign({ params: p, unit: " m³",
+          question: "質量 " + p.mass + " kg の" + p.gas + "は、標準状態でおよそ何 m³ の体積を占めるか。理想気体として計算せよ。",
+          explanation: p.gas + "の分子量は " + M + "。物質量は " + p.mass + " ÷ " + M + " ≒ " + fmt(p.mass / M) + " kmol。標準状態で 1 kmol は 22.4 m³ なので、" +
+            fmt(p.mass / M) + " × 22.4 ≒ " + fmt(ans) + " m³。" }, choicesFor(ans, [p.mass * M / 22.4], " m³"));
+      }
+    },
+    cylinderPressure: {
+      title: "容器に充塡した気体の圧力",
+      solve: (p) => fmt(((p.mass * 1000) / GAS[p.gas]) * 8.31 * (p.temp + 273) / (p.vol / 1000) / 1e6),
+      make(rand) {
+        const p = { gas: pick(rand, ["窒素", "酸素", "アルゴン", "水素"]), vol: pick(rand, [10, 40, 47]), temp: pick(rand, [15, 20, 25, 35]) };
+        p.mass = p.gas === "水素" ? between(rand, 0.3, 0.7, 0.1) : between(rand, 2, 8, 0.1);
+        const n = (p.mass * 1000) / GAS[p.gas], ans = n * 8.31 * (p.temp + 273) / (p.vol / 1000) / 1e6;
+        return Object.assign({ params: p, unit: " MPa",
+          question: "内容積 " + p.vol + " L の容器に質量 " + p.mass + " kg の" + p.gas + "を充塡すると、その圧力は温度 " + p.temp + " ℃でおよそ何 MPa（絶対圧力）になるか。理想気体として計算せよ。",
+          explanation: "物質量 n = " + p.mass * 1000 + " g ÷ " + GAS[p.gas] + " ≒ " + fmt(n) + " mol。理想気体の状態方程式 P = nRT ÷ V に、R = 8.31、T = " + p.temp + " + 273 = " +
+            (p.temp + 273) + " K、V = " + p.vol + " L = " + p.vol / 1000 + " m³ を入れると、P ≒ " + fmt(ans * 1e6) + " Pa = " + fmt(ans) + " MPa。" },
+          choicesFor(ans, [ans / 10, ans * 10], " MPa"));
+      }
+    },
+    cylinderStdVolume: {
+      title: "容器の気体の標準状態の体積",
+      solve: (p) => fmt((p.vol / 1000) * ((p.gauge + 0.1013) / 0.1013) * (273 / (273 + p.temp))),
+      make(rand) {
+        const p = { vol: pick(rand, [10, 40, 47]), temp: pick(rand, [15, 20, 25, 35]), gauge: between(rand, 5, 14.7, 0.1) };
+        const abs = p.gauge + 0.1013, ans = (p.vol / 1000) * (abs / 0.1013) * (273 / (273 + p.temp));
+        const noAbs = (p.vol / 1000) * (p.gauge / 0.1013) * (273 / (273 + p.temp));
+        const noTemp = (p.vol / 1000) * (abs / 0.1013);
+        return Object.assign({ params: p, unit: " m³",
+          question: "温度 " + p.temp + " ℃、圧力 " + p.gauge + " MPa（ゲージ圧力）の酸素の体積が " + p.vol + " L であった。この酸素の標準状態での体積はおよそいくらか。理想気体として計算せよ。",
+          explanation: "まず絶対圧力にする：" + p.gauge + " + 0.1013 = " + fmt(abs) + " MPa。ボイル・シャルルの法則で、V₀ = V × (P ÷ P₀) × (T₀ ÷ T) = " + p.vol / 1000 + " m³ × (" + fmt(abs) +
+            " ÷ 0.1013) × (273 ÷ " + (273 + p.temp) + ") ≒ " + fmt(ans) + " m³。ゲージ圧力のまま計算したり、温度の補正を忘れたりしないように注意。" },
+          choicesFor(ans, [noAbs, noTemp], " m³"));
+      }
+    },
+    avgMolWeight: {
+      title: "混合気体の平均分子量",
+      solve: (p) => fmt((GAS[p.a] * p.va + GAS[p.b] * p.vb) / (p.va + p.vb)),
+      make(rand) {
+        const names = ["水素", "窒素", "酸素", "二酸化炭素", "メタン", "アルゴン"];
+        const a = pick(rand, names);
+        let b = pick(rand, names);
+        if (b === a) b = names[(names.indexOf(a) + 1) % names.length];
+        const p = { a: a, va: between(rand, 1, 9, 1), b: b, vb: between(rand, 1, 9, 1) };
+        const ans = (GAS[a] * p.va + GAS[b] * p.vb) / (p.va + p.vb);
+        return Object.assign({ params: p, unit: "",
+          question: "標準状態において、体積 " + p.va + ".0 m³ の" + a + "と体積 " + p.vb + ".0 m³ の" + b + "を混合すると、この混合気体の平均分子量はおよそいくらか。理想気体として計算せよ。",
+          explanation: "同じ温度・圧力では、体積の割合 = 物質量の割合。平均分子量 = (" + GAS[a] + " × " + p.va + " + " + GAS[b] + " × " + p.vb + ") ÷ (" + p.va + " + " + p.vb + ") ≒ " + fmt(ans) + "。" },
+          choicesFor(ans, [(GAS[a] + GAS[b]) / 2], ""));
+      }
+    },
+    molWeightFromVolume: {
+      title: "質量と標準状態の体積から分子量",
+      solve: (p) => fmt(p.mass / (p.vol / 22.4)),
+      make(rand) {
+        const gas = pick(rand, ["窒素", "酸素", "二酸化炭素", "プロパン", "ブタン", "アンモニア"]);
+        const mass = between(rand, 5, 30, 1);
+        const vol = Number(((mass / GAS[gas]) * 22.4).toFixed(1));
+        const p = { mass: mass, vol: vol };
+        const ans = mass / (vol / 22.4);
+        return Object.assign({ params: p, unit: "",
+          question: "ある液化ガス " + mass + " kg をすべて気化させたとき、標準状態において体積が " + vol + " m³ であった。この液化ガスの分子量はおよそいくらか。気体は理想気体として計算せよ。",
+          explanation: "標準状態で 1 kmol は 22.4 m³ なので、物質量は " + vol + " ÷ 22.4 ≒ " + fmt(vol / 22.4) + " kmol。分子量 = 質量 ÷ 物質量 = " + mass + " ÷ " + fmt(vol / 22.4) + " ≒ " + fmt(ans) + "。" },
+          choicesFor(ans, [vol / mass * 22.4], ""));
+      }
+    }
+  };
+
   // ---------- データの検査 ----------
   function validateQuestions(list, exam) {
     const errs = [], seen = {};
@@ -17,10 +132,24 @@ const Logic = (function () {
       if (tasks[q.task] !== q.domain) return bad("domain と task が合っていません");
       if (!q.question || !q.explanation) return bad("問題文か解説がありません");
       if (!Array.isArray(q.refs) || !q.refs.length || !q.refs.every(httpsOk)) return bad("根拠（refs）が正しくありません");
+      if (q.type === "combo") {
+        // 組み合わせ問題：記述3〜4個（理由つき）、組み合わせ5つ、正しい記述の集まりと一致するものがちょうど1つ
+        if (!Array.isArray(q.statements) || q.statements.length < 3 || q.statements.length > 4) return bad("記述は3〜4個にします");
+        if (!q.statements.every((s) => s && s.text && typeof s.ok === "boolean" && s.why)) return bad("記述に text / ok / why がありません");
+        if (!Array.isArray(q.combos) || q.combos.length !== 5) return bad("組み合わせは5つにします");
+        const marks = KANA.slice(0, q.statements.length);
+        if (!q.combos.every((c) => Array.isArray(c) && c.length && c.every((m) => marks.indexOf(m) >= 0))) return bad("組み合わせに使えない記号があります");
+        if (q.combos.filter((c) => sameSet(c, correctMarks(q))).length !== 1) return bad("正しい組み合わせがちょうど1つになっていません");
+      } else if (q.type === "calc") {
+        if (!CALC[q.gen]) return bad("計算の作り方（gen）がありません");
+      } else {
       if (!Array.isArray(q.choices) || !Array.isArray(q.answer)) return bad("choices / answer がありません");
       if (new Set(q.answer).size !== q.answer.length) return bad("answer が重複しています");
       if (!q.answer.every((a) => Number.isInteger(a) && a >= 0 && a < q.choices.length)) return bad("answer が選択肢の範囲外です");
-      if (q.type === "single") {
+      }
+      if (q.type === "combo" || q.type === "calc") {
+        // 上で確かめた
+      } else if (q.type === "single") {
         if (q.choices.length !== 4 || q.answer.length !== 1) return bad("択一は4択・正解1つにします");
       } else if (q.type === "multi") {
         if (q.choices.length < 5 || q.answer.length < 2) return bad("複数選択は5択以上・正解2つ以上にします");
@@ -221,7 +350,7 @@ const Logic = (function () {
     return f.rev === undefined || f.rev === (q.rev || 1);
   }
 
-  return { validateQuestions, validateCards, isCorrect, togglePick, shuffledOrder, choiceLabel, dayStr, addDays,
+  return { KANA, comboAnswer, comboLabel, CALC, validateQuestions, validateCards, isCorrect, togglePick, shuffledOrder, choiceLabel, dayStr, addDays,
     REVIEW_GAP, GRADUATE, applyAnswer, markLucky, CAUSES, setCause, causeTable, domainStats,
     verifiedKey, isVerified, findCardTerms, safeParse, BACKUP_APP, makeBackup, checkBackup, sanitize, isFlagged };
 })();
