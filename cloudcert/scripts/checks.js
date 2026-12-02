@@ -321,8 +321,7 @@ module.exports = [
     await clickOrig(page, w);
     if (await vis(page, "#q-submit-wrap")) await page.click("#q-submit");
     await page.goto(base);
-    await page.selectOption("#cert-select", "khk-hanbai1");
-    await page.waitForLoadState("load");
+    await Promise.all([page.waitForNavigation(), page.selectOption("#cert-select", "khk-hanbai1")]);
     check("題名が高圧ガスになる", (await text(page, "#app-title")).includes("高圧ガス"));
     check("呼び方が「科目」", (await text(page, "#lbl-domain")) === "科目");
     check("早見カードのボタンは隠れる", !(await vis(page, "#go-cards")));
@@ -330,10 +329,64 @@ module.exports = [
     await page.click("details.range summary");
     await shot("gas-top");
     await noOverflow("高圧ガスのトップ");
-    await page.selectOption("#cert-select", "aws-clf");
-    await page.waitForLoadState("load");
+    await Promise.all([page.waitForNavigation(), page.selectOption("#cert-select", "aws-clf")]);
     check("AWS に戻せる", (await text(page, "#app-title")).includes("AWS"));
     check("AWS の記録は残っている", (await text(page, "#review-sub")).includes("あとで出る問題 1問"));
+    check("AWS では記述ドリルを出さない", !(await vis(page, "#go-drill")));
+  } },
+  { name: "組み合わせ問題", run: async ({ page, check, shot, noOverflow, base }) => {
+    await page.evaluate(() => localStorage.setItem("cloudcert-lastCert-v1", '"khk-hanbai1"'));
+    await page.goto(base);
+    await openQ(page, "G-L9-001"); // 正解は (5) イ、ロ、ハ
+    check("記述が3つ出る", (await page.$$("#q-stmts li")).length === 3);
+    check("選択肢は (1) から", (await text(page, "#q-choices .choice .mark")) === "(1)");
+    check("選択肢は並べ替えない", (await page.$$eval("#q-choices .choice", (b) => b.map((x) => x.dataset.orig).join(""))) === "01234");
+    await shot("combo-q");
+    await noOverflow("組み合わせ問題");
+    await page.click('#q-choices .choice[data-orig="0"]');
+    check("不正解の判定", (await text(page, "#r-judge")) === "不正解");
+    check("正しい答えは (5) イ、ロ、ハ", (await text(page, "#r-answer")).includes("(5)") && (await text(page, "#r-answer")).includes("イ、ロ、ハ"));
+    check("記述ごとの○×が3つ", (await page.$$("#r-stmts .stmt-res")).length === 3);
+    check("記述の根拠が出る", (await text(page, "#r-stmts")).includes("第36条"));
+    await shot("combo-result");
+    await noOverflow("組み合わせの結果");
+  } },
+  { name: "計算問題", run: async ({ page, check, shot, noOverflow, base }) => {
+    await page.evaluate(() => {
+      localStorage.setItem("cloudcert-lastCert-v1", '"khk-hanbai1"');
+      localStorage.setItem("cloudcert-khk-hanbai1-range-v1", JSON.stringify({ domain: 2, task: "T2", order: "number" }));
+    });
+    await page.goto(base);
+    await page.click("#go-random");
+    check("計算の問題文", (await text(page, "#q-text")).includes("標準状態"));
+    check("選択肢5つ", (await page.$$("#q-choices .choice")).length === 5);
+    const ans = await page.evaluate(() => App.live().answer);
+    await shot("calc-q");
+    await page.click('#q-choices .choice[data-orig="' + ans + '"]');
+    check("正解の判定", (await text(page, "#r-judge")) === "正解");
+    check("解き方が出る", (await text(page, "#r-explanation")).includes("22.4"));
+    await page.click("#next-btn");
+    const q2 = await text(page, "#q-text");
+    check("次の計算問題も出る", q2.length > 10);
+    await noOverflow("計算問題");
+  } },
+  { name: "記述ドリル", run: async ({ page, check, shot, noOverflow, base }) => {
+    await page.evaluate(() => localStorage.setItem("cloudcert-lastCert-v1", '"khk-hanbai1"'));
+    await page.goto(base);
+    check("ドリルのボタンが出る", await vis(page, "#go-drill"));
+    await page.click("#go-drill");
+    check("記述が出る", (await text(page, "#dr-text")).length > 10);
+    await shot("drill-q");
+    await page.click("#dr-ok");
+    check("判定が出る", (await text(page, "#dr-judge")).length > 0);
+    check("理由が出る", (await text(page, "#dr-why")).length > 5);
+    await shot("drill-result");
+    await noOverflow("記述ドリル");
+    const d = await page.evaluate(() => JSON.parse(localStorage.getItem("cloudcert-khk-hanbai1-drill-v1") || "{}"));
+    const keys = Object.keys(d);
+    check("記録が1件残る", keys.length === 1 && d[keys[0]].n === 1);
+    await page.click("#dr-next");
+    check("次の記述が出る", await vis(page, "#dr-ok"));
   } },
   { name: "空の範囲", run: async ({ page, check, shot }) => {
     // 問題がまだないタスクを選ぶ

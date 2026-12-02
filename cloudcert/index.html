@@ -70,6 +70,7 @@
         <button class="big half" id="go-mini">10問ミニテスト<small>すきま時間に1セット</small></button>
         <button class="big half" id="go-starred">★気になる問題<small><span id="starred-count">0</span>問</small></button>
       </div>
+      <button class="big hidden" id="go-drill">記述ドリル（○×）<small>記述を1つずつ「正しい／誤り」で答える。1問10秒</small></button>
       <button class="big" id="go-review">間違えた問題を復習（今日 <span class="num" id="review-count">0</span>問）<small id="review-sub"></small></button>
       <button class="big" id="go-records">記録を見る<small id="lbl-records">分野別の正答率と、間違えた原因</small></button>
       <button class="big" id="go-cards">サービス早見カード（<span id="card-count">0</span>枚）<small>似たサービスとの違い・フラッシュカード</small></button>
@@ -85,6 +86,7 @@
       </div>
       <p class="badge-unv hidden" id="q-status">未確認の問題（根拠を読んで確かめると「確認済み」にできます）</p>
       <p class="question" id="q-text"></p>
+      <ol class="stmts hidden" id="q-stmts"></ol>
       <p class="picks hidden" id="q-picks"></p>
       <div class="choices" id="q-choices"></div>
       <div class="actions hidden" id="q-submit-wrap"><button class="next" id="q-submit" disabled>答える</button></div>
@@ -108,6 +110,7 @@
           <div><dt>正しい答え</dt><dd id="r-answer"></dd></div>
           <div><dt>あなたの答え</dt><dd id="r-yours"></dd></div>
         </dl>
+        <div class="stmt-list hidden" id="r-stmts"></div>
         <div class="explanation">
           <strong>解説</strong>
           <div id="r-explanation"></div>
@@ -130,6 +133,24 @@
         </div>
       </div>
       <div class="actions"><button class="next" id="next-btn">次の問題へ</button></div>
+    </section>
+
+    <!-- 記述ドリル（○×） -->
+    <section id="drill-screen" class="hidden">
+      <div class="card">
+        <p class="meta" id="dr-meta"></p>
+        <p class="question" id="dr-text"></p>
+        <div class="bk-row" id="dr-btns">
+          <button class="plain dr-btn" id="dr-ok">○ 正しい</button>
+          <button class="plain dr-btn" id="dr-ng">× 誤り</button>
+        </div>
+        <div class="hidden" id="dr-res">
+          <div id="dr-judge" role="status"></div>
+          <p class="drill-why" id="dr-why"></p>
+          <p class="checked" id="dr-ref"></p>
+        </div>
+      </div>
+      <div class="actions"><button class="next hidden" id="dr-next">次の記述へ</button></div>
     </section>
 
     <!-- 解く問題がないとき -->

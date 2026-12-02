@@ -122,7 +122,7 @@ function renderRange() {
 }
 
 // ---------- 画面の切りかえ ----------
-const SCREENS = ["top-screen", "question-screen", "result-screen", "empty-screen", "mini-result-screen", "records-screen",
+const SCREENS = ["top-screen", "drill-screen", "question-screen", "result-screen", "empty-screen", "mini-result-screen", "records-screen",
   "cards-screen", "card-detail-screen", "flash-screen", "flash-result-screen", "backup-screen"];
 function show(id) {
   SCREENS.forEach((s) => el(s).classList.toggle("hidden", s !== id));
@@ -219,6 +219,12 @@ let current = null;
 let view = [];         // 表示している順番 → 元の選択肢の番号
 let picked = [];       // 複数選択で選んでいる元の番号
 let mini = null;
+let live = null;       // 計算問題の、今出している数値・選択肢・正解
+// 問題の種類ごとの選択肢と正解（組み合わせ・計算は、その場で作る）
+const numbered = (q) => q.type === "combo" || q.type === "calc";
+function choicesOf(q) { return q.type === "combo" ? q.combos.map(Logic.comboLabel) : q.type === "calc" ? live.choices : q.choices; }
+function answerOfQ(q) { return q.type === "combo" ? [Logic.comboAnswer(q)] : q.type === "calc" ? [live.answer] : q.answer; }
+const markOf = (q, k) => (numbered(q) ? "(" + (k + 1) + ")" : Logic.choiceLabel(k));
 let lastAns = null;    // { id, ok, picked, prev, lucky, cause }
 
 function startMode(m, all) {
@@ -285,8 +291,19 @@ function renderQuestion() {
   el("q-meta").textContent = metaText(q);
   setQStar(el("q-star"), q.id);
   el("q-status").classList.toggle("hidden", Logic.isVerified(q, S.verified));
-  el("q-text").textContent = q.question;
-  view = Logic.shuffledOrder(q.choices.length);
+  if (q.type === "calc") live = Logic.CALC[q.gen].make(Math.random);
+  el("q-text").textContent = q.type === "calc" ? live.question : q.question;
+  const st = el("q-stmts");
+  st.innerHTML = "";
+  (q.statements || []).forEach((s, i) => {
+    const li = make("li");
+    li.append(make("span", "kana", Logic.KANA[i] + "．"), make("span", null, s.text));
+    st.appendChild(li);
+  });
+  st.classList.toggle("hidden", q.type !== "combo");
+  const opts = choicesOf(q);
+  // 組み合わせ・計算は、本番どおり (1)〜(5) の順のまま出す
+  view = numbered(q) ? opts.map((x, i) => i) : Logic.shuffledOrder(opts.length);
   picked = [];
   const multi = q.type === "multi";
   el("q-picks").classList.toggle("hidden", !multi);
@@ -296,7 +313,7 @@ function renderQuestion() {
   view.forEach((orig, k) => {
     const btn = make("button", "choice");
     btn.dataset.orig = orig;
-    btn.append(make("span", "mark", Logic.choiceLabel(k)), make("span", null, q.choices[orig]));
+    btn.append(make("span", "mark", markOf(q, k)), make("span", null, opts[orig]));
     btn.addEventListener("click", () => {
       if (!multi) return submitAnswer([orig]);
       picked = Logic.togglePick(picked, orig);
@@ -330,7 +347,7 @@ function addStat(id, ok) {
 }
 function submitAnswer(sel) {
   const q = current, id = q.id;
-  const ok = Logic.isCorrect(q.answer, sel);
+  const ok = Logic.isCorrect(answerOfQ(q), sel);
   lastAns = { id: id, ok: ok, picked: sel.slice(), prev: S.records[id] ? Object.assign({}, S.records[id]) : null, lucky: false, cause: null };
   addStat(id, ok);
   addDaily(1);
@@ -349,7 +366,8 @@ function submitAnswer(sel) {
 }
 // 選択肢を「記号　文」の行にする（表示している順番の記号）
 function answerLines(q, origs) {
-  return view.filter((o) => origs.indexOf(o) >= 0).map((o) => Logic.choiceLabel(view.indexOf(o)) + "　" + q.choices[o]).join("\n");
+  const opts = choicesOf(q);
+  return view.filter((o) => origs.indexOf(o) >= 0).map((o) => markOf(q, view.indexOf(o)) + "　" + opts[o]).join("\n");
 }
 function renderAnswer(note) {
   const q = current, ok = lastAns.ok;
@@ -361,13 +379,14 @@ function renderAnswer(note) {
   noteEl.classList.toggle("hidden", !note);
   noteEl.classList.toggle("ng", !ok);
   noteEl.classList.toggle("ok", ok);
-  el("r-answer").textContent = answerLines(q, q.answer);
+  el("r-answer").textContent = answerLines(q, answerOfQ(q));
+  renderStmtResults(q);
   const yours = el("r-yours");
   yours.textContent = answerLines(q, lastAns.picked);
   yours.classList.toggle("wrong", !ok);
   const ex = el("r-explanation");
   ex.innerHTML = "";
-  ex.appendChild(App.linkify(q.explanation));
+  ex.appendChild(App.linkify(q.type === "calc" ? live.explanation : q.explanation));
   el("r-termcard").classList.add("hidden");
   renderRefs(el("r-refs"), q.refs);
   el("r-checked").textContent = "内容を確かめた日：" + dayLabelY(q.checked) + "（Claude が根拠のページを読んで確認）";
@@ -417,6 +436,71 @@ function markLucky() {
   b.disabled = true;
   b.textContent = "復習に入れました（明日出ます）";
   renderCauses(true);
+}
+
+// ---------- 組み合わせ問題：記述ごとの○×と理由 ----------
+function renderStmtResults(q) {
+  const box = el("r-stmts");
+  box.innerHTML = "";
+  box.classList.toggle("hidden", q.type !== "combo");
+  if (q.type !== "combo") return;
+  box.appendChild(make("strong", null, "記述ごとの正誤"));
+  q.statements.forEach((s, i) => {
+    const d = make("div", "stmt-res " + (s.ok ? "ok" : "ng"));
+    const h = make("div", "stmt-head");
+    h.append(make("span", "stmt-mark", s.ok ? "○" : "×"), make("span", "kana", Logic.KANA[i] + "．"), make("span", null, s.ok ? "正しい" : "誤り"));
+    d.append(h, make("p", "stmt-text", s.text), make("p", "stmt-why", s.why));
+    if (s.ref) d.append(make("p", "stmt-ref", "根拠：" + s.ref));
+    box.appendChild(d);
+  });
+}
+
+// ---------- 記述ドリル（○×） ----------
+let drillQueue = [];
+let drillNow = null;
+const drillKey = (q, i) => q.id + "#" + i;
+function drillPool() {
+  const items = [];
+  rangeQuestions().filter((q) => q.type === "combo").forEach((q) => q.statements.forEach((s, i) => items.push({ q: q, i: i })));
+  // まだ解いていない記述と、間違いが多い記述を先に出す
+  const score = (it) => { const r = S.drill[drillKey(it.q, it.i)]; return r ? r.c / r.n : -1; };
+  return shuffle(items).sort((a, b) => score(a) - score(b));
+}
+function startDrill() {
+  drillQueue = drillPool();
+  if (!drillQueue.length) { mode = "drill"; return showEmpty(); }
+  nextDrill();
+}
+function nextDrill() {
+  if (!drillQueue.length) drillQueue = drillPool();
+  drillNow = drillQueue.shift();
+  const q = drillNow.q, s = q.statements[drillNow.i];
+  const r = S.drill[drillKey(q, drillNow.i)];
+  el("dr-meta").textContent = "記述ドリル　" + dLabel(q.domain) + "・" + tLabel(q.task) + (r ? "　（これまで " + r.c + " / " + r.n + " 回正解）" : "");
+  el("dr-text").textContent = s.text;
+  el("dr-btns").classList.remove("hidden");
+  el("dr-res").classList.add("hidden");
+  el("dr-next").classList.add("hidden");
+  show("drill-screen");
+}
+function answerDrill(saysOk) {
+  const q = drillNow.q, s = q.statements[drillNow.i];
+  const ok = saysOk === s.ok;
+  const k = drillKey(q, drillNow.i);
+  const r = S.drill[k] || { n: 0, c: 0 };
+  r.n += 1;
+  if (ok) r.c += 1;
+  S.drill[k] = r;
+  save("drill");
+  addDaily(1);
+  const j = el("dr-judge");
+  j.textContent = (ok ? "正解" : "不正解") + "：この記述は「" + (s.ok ? "正しい" : "誤り") + "」";
+  j.className = ok ? "result-ok" : "result-ng";
+  el("dr-why").textContent = s.why;
+  el("dr-ref").textContent = s.ref ? "根拠：" + s.ref : "";
+  el("dr-btns").classList.add("hidden");
+  el("dr-res").classList.remove("hidden");
+  el("dr-next").classList.remove("hidden");
 }
 
 // ---------- ミス原因 ----------
@@ -482,7 +566,10 @@ function showEmpty() {
 }
 
 // ---------- ミニテストの結果 ----------
-function shortQ(q, n) { return q.question.length > n ? q.question.slice(0, n) + "…" : q.question; }
+function shortQ(q, n) {
+  const t = q.type === "combo" ? q.statements[0].text : q.type === "calc" ? "計算：" + Logic.CALC[q.gen].title : q.question;
+  return t.length > n ? t.slice(0, n) + "…" : t;
+}
 function showMiniResult() {
   const n = mini.list.length, c = mini.list.filter((x) => x.ok && !x.lucky).length;
   el("mr-score").textContent = c;
@@ -657,6 +744,10 @@ el("go-mini").addEventListener("click", () => startMode("mini"));
 el("mr-again").addEventListener("click", () => startMode("mini"));
 el("go-starred").addEventListener("click", () => startMode("starred"));
 el("go-review").addEventListener("click", () => startMode("review"));
+el("go-drill").addEventListener("click", startDrill);
+el("dr-ok").addEventListener("click", () => answerDrill(true));
+el("dr-ng").addEventListener("click", () => answerDrill(false));
+el("dr-next").addEventListener("click", nextDrill);
 el("empty-all").addEventListener("click", () => startMode("review", true));
 el("go-records").addEventListener("click", showRecords);
 el("next-btn").addEventListener("click", showNextQuestion);
@@ -707,6 +798,7 @@ window.App = {
   renderRefs: renderRefs, dayLabelY: dayLabelY, fmtDate: fmtDate, reload: () => { loadAll(); renderRange(); goTop(); },
   currentCert: () => ({ cert: CERT, exam: EXAM, questions: QUESTIONS, cards: CARDS }),
   setLinker: (fn) => { linker = fn; },
+  live: () => live,
   linkify: (text) => {
     if (linker) return linker(text);
     const f = document.createDocumentFragment();
@@ -733,6 +825,8 @@ function initCertSwitch() {
   el("lbl-records").textContent = LBL.domain + "別の正答率と、間違えた原因";
   // 早見カードがない資格では、カードのボタンを出さない
   el("go-cards").classList.toggle("hidden", CARDS.length === 0);
+  // 組み合わせ問題がある資格だけ、記述ドリルを出す
+  el("go-drill").classList.toggle("hidden", !QUESTIONS.some((q) => q.type === "combo"));
 }
 
 // ---------- はじめ ----------
