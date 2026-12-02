@@ -16,7 +16,7 @@ test("fetch は自分のキャッシュ（cloudcert-）からだけ読む", asyn
   const s = load();
   let resp;
   s.handlers.fetch({ request: { method: "GET", url: "https://x/index.html" }, respondWith: (p) => { resp = p; } });
-  assert.equal(await resp, "hit:cloudcert-v1");
+  assert.match(await resp, /^hit:cloudcert-v\d+$/);
   assert.equal(s.matchedGlobal.length, 0);
 });
 test("install はブラウザのキャッシュを使わず、ネットから取り直す", async () => {
