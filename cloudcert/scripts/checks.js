@@ -388,6 +388,42 @@ module.exports = [
     await page.click("#dr-next");
     check("次の記述が出る", await vis(page, "#dr-ok"));
   } },
+  { name: "過去問の取り込み", run: async ({ page, check, shot, noOverflow, base }) => {
+    await page.evaluate(() => localStorage.setItem("cloudcert-lastCert-v1", '"khk-hanbai1"'));
+    await page.goto(base);
+    check("取り込む前は過去問ボタンなし", !(await vis(page, "#go-past")));
+    await page.click("#go-backup");
+    check("取り込みの欄がある", await vis(page, "#pk-box"));
+    const pack = { app: "cloudcert-pack", v: 1, cert: "khk-hanbai1", title: "テスト過去問", questions: [
+      { id: "P-T-L01", domain: 1, task: "L1", type: "combo", source: "テスト 法令 問1", question: "正しいものはどれか。",
+        statements: [{ text: "記述あ" }, { text: "記述い" }, { text: "記述う" }], combos: [["イ"], ["ロ"], ["イ", "ハ"], ["ロ", "ハ"], ["イ", "ロ", "ハ"]], answer: 3 },
+      { id: "P-T-T01", domain: 2, task: "T2", type: "pick", source: "テスト 保安 問1", question: "何kgか。", choices: ["1", "2", "3", "4", "5"], answer: 2 } ] };
+    // 壊れたファイルは断る
+    await page.setInputFiles("#pk-file", { name: "bad.json", mimeType: "application/json", buffer: Buffer.from('{"app":"cloudcert-study"}') });
+    await page.waitForSelector("#pk-msg:not(.hidden)");
+    check("壊れたファイルは断る", (await text(page, "#pk-msg")).includes("取り込めませんでした"));
+    await Promise.all([page.waitForNavigation(), page.setInputFiles("#pk-file", { name: "p.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify(pack)) })]);
+    await page.waitForSelector("#pk-msg:not(.hidden)");
+    check("取り込みの結果が出る", (await text(page, "#pk-msg")).includes("（2問）を取り込みました"));
+    await shot("pack-import");
+    await noOverflow("過去問の取り込み");
+    await page.click(".bar [data-top]");
+    check("過去問ボタンが出る", (await text(page, "#past-count")) === "2");
+    await page.click("#go-past");
+    check("本番の順番で1問目から", (await text(page, "#q-meta")).includes("テスト 法令 問1"));
+    check("未確認の印は出ない", !(await vis(page, "#q-status")));
+    await page.click('#q-choices .choice[data-orig="2"]');
+    check("正解の判定", (await text(page, "#r-judge")) === "正解");
+    check("記述の正誤は正解から決まる", (await page.$$eval("#r-stmts .stmt-res", (d) => d.map((x) => x.classList.contains("ok") ? "o" : "x").join(""))) === "oxo");
+    check("出典が出る", (await text(page, "#r-checked")).includes("出典：テスト 法令 問1"));
+    await shot("pack-result");
+    await page.click("#next-btn");
+    check("2問目は番号選択", (await text(page, "#q-choices .choice .mark")) === "(1)");
+    await page.click(".bar [data-top]");
+    await page.click("#go-backup");
+    await page.click("#bk-copy");
+    check("バックアップに過去問は入らない", !(await page.inputValue("#bk-text")).includes("記述あ"));
+  } },
   { name: "空の範囲", run: async ({ page, check, shot }) => {
     // 問題がまだないタスクを選ぶ
     const empty = await page.evaluate(() => {

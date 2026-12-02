@@ -1,7 +1,7 @@
 // 電波がなくても開けるようにする仕組み（サービスワーカー）
 // ファイルを更新して公開するときは、VERSION の数字を1つ上げる。
 // 消すのは、このアプリの古いキャッシュ（cloudcert- で始まるもの）だけ。ITパスポート版のキャッシュには触らない。
-const VERSION = "cloudcert-v3";
+const VERSION = "cloudcert-v4";
 const FILES = [
   "./", "index.html", "style.css", "app.css", "app.js", "cardsui.js", "backup.js", "logic.js", "store.js",
   "data/certs.js", "data/aws-clf/exam.js", "data/aws-clf/questions.js", "data/aws-clf/cards.js",

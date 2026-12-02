@@ -14,7 +14,12 @@ const certId = (function () {
 })();
 const CERT = CERTS.find((c) => c.id === certId);
 const EXAM = DATA[certId].exam;
-const QUESTIONS = DATA[certId].questions;
+// 過去問ファイル：この端末に取り込んだものだけを足す（公開サイトには置かない）
+const PACK = (function () {
+  const r = Logic.readPack(Store.load(certId, "pack", null), certId, EXAM);
+  return r.questions.length ? r : null;
+})();
+const QUESTIONS = DATA[certId].questions.concat(PACK ? PACK.questions : []);
 const CARDS = DATA[certId].cards;
 const QMAP = {};
 QUESTIONS.forEach((q) => { QMAP[q.id] = q; });
@@ -221,7 +226,7 @@ let picked = [];       // 複数選択で選んでいる元の番号
 let mini = null;
 let live = null;       // 計算問題の、今出している数値・選択肢・正解
 // 問題の種類ごとの選択肢と正解（組み合わせ・計算は、その場で作る）
-const numbered = (q) => q.type === "combo" || q.type === "calc";
+const numbered = (q) => q.type === "combo" || q.type === "calc" || q.type === "pick";
 function choicesOf(q) { return q.type === "combo" ? q.combos.map(Logic.comboLabel) : q.type === "calc" ? live.choices : q.choices; }
 function answerOfQ(q) { return q.type === "combo" ? [Logic.comboAnswer(q)] : q.type === "calc" ? [live.answer] : q.answer; }
 const markOf = (q, k) => (numbered(q) ? "(" + (k + 1) + ")" : Logic.choiceLabel(k));
@@ -238,6 +243,7 @@ function startMode(m, all) {
 function poolFor() {
   if (mode === "review") return reviewQuestions(reviewAll);
   if (mode === "starred") return starredQuestions();
+  if (mode === "past") return pastQuestions();
   return rangeQuestions();
 }
 function showNextQuestion() {
@@ -253,7 +259,7 @@ function showNextQuestion() {
   if (order.length === 0) {
     if (mode === "one") mode = "random";
     if (mode === "mini") order = shuffle(pool).slice(0, Math.min(MINI_N, pool.length));
-    else if (S.range.order === "number" && mode === "random") order = pool.slice().sort((a, b) => a.id.localeCompare(b.id));
+    else if ((S.range.order === "number" && mode === "random") || mode === "past") order = pool.slice().sort((a, b) => a.id.localeCompare(b.id));
     else {
       order = shuffle(poolFor());
       if (current && order.length > 1 && order[0].id === current.id) order.push(order.shift());
@@ -271,6 +277,7 @@ function solveNow(q) {
 }
 
 function metaText(q) {
+  if (q.past) return (mode === "past" ? "過去問　" : mode === "review" ? "復習　" : "") + q.source + "　" + tLabel(q.task);
   const label = mode === "review" ? "復習　" : mode === "starred" ? "★気になる　"
     : mode === "mini" ? "ミニテスト " + (mini.list.length + 1) + " / " + (mini.list.length + 1 + order.length) + "　" : "";
   return label + dLabel(q.domain) + "・" + tLabel(q.task) + (q.type === "multi" ? "　複数選択" : q.type === "calc" ? "　計算" : "");
@@ -389,7 +396,8 @@ function renderAnswer(note) {
   ex.appendChild(App.linkify(q.type === "calc" ? live.explanation : q.explanation));
   el("r-termcard").classList.add("hidden");
   renderRefs(el("r-refs"), q.refs);
-  el("r-checked").textContent = "内容を確かめた日：" + dayLabelY(q.checked) + "（Claude が根拠のページを読んで確認）";
+  el("r-checked").textContent = q.past ? "出典：" + q.source + "（過去問。この端末にだけ入っています）"
+    : "内容を確かめた日：" + dayLabelY(q.checked) + "（Claude が根拠のページを読んで確認）";
   renderVerify();
   el("r-flag-form").classList.add("hidden");
   el("r-flag-msg").classList.add("hidden");
@@ -743,6 +751,7 @@ el("go-random").addEventListener("click", () => startMode("random"));
 el("go-mini").addEventListener("click", () => startMode("mini"));
 el("mr-again").addEventListener("click", () => startMode("mini"));
 el("go-starred").addEventListener("click", () => startMode("starred"));
+el("go-past").addEventListener("click", () => startMode("past"));
 el("go-review").addEventListener("click", () => startMode("review"));
 el("go-drill").addEventListener("click", startDrill);
 el("dr-ok").addEventListener("click", () => answerDrill(true));
@@ -807,6 +816,37 @@ window.App = {
   }
 };
 
+// ---------- 過去問ファイルの取り込み ----------
+function pastQuestions() { return QUESTIONS.filter((q) => q.past && !Logic.isFlagged(q, S.flags)); }
+function initPack() {
+  const msg = (t, ng) => { const m = el("pk-msg"); m.textContent = t; m.classList.toggle("ng", !!ng); m.classList.toggle("hidden", !t); };
+  el("pk-now").textContent = PACK ? "取り込み済み：" + PACK.title + "（" + PACK.questions.length + "問）" : "まだ取り込んでいません";
+  el("pk-del").classList.toggle("hidden", !PACK);
+  el("pk-file").addEventListener("change", (e) => {
+    const f = e.target.files && e.target.files[0];
+    if (!f) return;
+    const rd = new FileReader();
+    rd.onload = () => {
+      const obj = Logic.safeParse(String(rd.result), null);
+      const r = Logic.readPack(obj, certId, EXAM);
+      e.target.value = "";
+      if (r.errs.length) return msg("取り込めませんでした：" + r.errs.slice(0, 3).join("／") + (r.errs.length > 3 ? " ほか" + (r.errs.length - 3) + "件" : ""), true);
+      Store.save(certId, "pack", obj);
+      Store.saveCommon("packMsg", r.title + "（" + r.questions.length + "問）を取り込みました");
+      location.reload();
+    };
+    rd.readAsText(f);
+  });
+  el("pk-del").addEventListener("click", () => {
+    if (!confirm("取り込んだ過去問を消しますか？（解いた記録は残ります）")) return;
+    Store.save(certId, "pack", null);
+    location.reload();
+  });
+  const done = Store.loadCommon("packMsg", null);
+  // 取り込んだ直後は、取り込みの画面を開いて結果を見せる
+  if (done) { Store.saveCommon("packMsg", null); msg(done); setTimeout(() => el("go-backup").click(), 0); }
+}
+
 // ---------- 資格の切り替え（2つ以上あるときだけ出す） ----------
 function initCertSwitch() {
   const sel = el("cert-select");
@@ -825,6 +865,11 @@ function initCertSwitch() {
   el("lbl-records").textContent = LBL.domain + "別の正答率と、間違えた原因";
   // 早見カードがない資格では、カードのボタンを出さない
   el("go-cards").classList.toggle("hidden", CARDS.length === 0);
+  // 過去問：取り込んであるときだけボタンを出す。取り込みは組み合わせ問題のある資格（高圧ガス）だけ
+  el("go-past").classList.toggle("hidden", !PACK);
+  if (PACK) { el("past-count").textContent = PACK.questions.length; el("past-sub").textContent = PACK.title + "・本番の順番で出題"; }
+  el("pk-box").classList.toggle("hidden", !DATA[certId].questions.some((q) => q.type === "combo"));
+  initPack();
   // 組み合わせ問題がある資格だけ、記述ドリルを出す
   el("go-drill").classList.toggle("hidden", !QUESTIONS.some((q) => q.type === "combo"));
 }

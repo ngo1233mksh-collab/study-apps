@@ -142,12 +142,16 @@ const Logic = (function () {
         if (q.combos.filter((c) => sameSet(c, correctMarks(q))).length !== 1) return bad("正しい組み合わせがちょうど1つになっていません");
       } else if (q.type === "calc") {
         if (!CALC[q.gen]) return bad("計算の作り方（gen）がありません");
+      } else if (q.type === "pick") {
+        // 番号選択（過去問の数値問題など）：5つから1つ。並べ替えない
+        if (!Array.isArray(q.choices) || q.choices.length !== 5 || !Array.isArray(q.answer) || q.answer.length !== 1 ||
+          !Number.isInteger(q.answer[0]) || q.answer[0] < 0 || q.answer[0] > 4) return bad("番号選択は5つから1つにします");
       } else {
       if (!Array.isArray(q.choices) || !Array.isArray(q.answer)) return bad("choices / answer がありません");
       if (new Set(q.answer).size !== q.answer.length) return bad("answer が重複しています");
       if (!q.answer.every((a) => Number.isInteger(a) && a >= 0 && a < q.choices.length)) return bad("answer が選択肢の範囲外です");
       }
-      if (q.type === "combo" || q.type === "calc") {
+      if (q.type === "combo" || q.type === "calc" || q.type === "pick") {
         // 上で確かめた
       } else if (q.type === "single") {
         if (q.choices.length !== 4 || q.answer.length !== 1) return bad("択一は4択・正解1つにします");
@@ -156,9 +160,44 @@ const Logic = (function () {
       } else return bad("type は single か multi です");
       if (!/^\d{4}-\d{2}-\d{2}$/.test(q.checked || "")) return bad("checked（確かめた日）がありません");
       if (!Number.isInteger(q.rev) || q.rev < 1) return bad("rev がありません");
-      if (q.status !== "unverified" && q.status !== "verified") return bad("status が正しくありません");
+      if (q.status !== "unverified" && q.status !== "verified" && q.status !== "past") return bad("status が正しくありません");
     });
     return errs;
+  }
+
+  // ---------- 過去問ファイル（自分の端末にだけ取り込む。公開サイトには置かない） ----------
+  // { app: "cloudcert-pack", v: 1, cert, title, questions: [{ id: "P-...", domain, task, type: "combo"|"pick", source,
+  //   question, statements: [{ text, why? }], combos, choices, answer: 本番の番号(1〜5), explanation? }] }
+  // 記述の正誤は、正解の組み合わせに入っているかどうかで決める。
+  const PACK_APP = "cloudcert-pack";
+  const PACK_REF = { title: "高圧ガス保安協会 試験問題・解答", url: "https://shiken.khk.or.jp/shiken.html" };
+  const NO_WHY = "過去問のため、記述ごとの解説はありません（正誤は、正解の組み合わせから判定しています）。";
+  function readPack(obj, certId, exam) {
+    if (!obj || obj.app !== PACK_APP || obj.v !== 1 || !Array.isArray(obj.questions)) return { errs: ["過去問ファイルではありません"], questions: [] };
+    if (obj.cert !== certId) return { errs: ["ほかの資格の過去問ファイルです"], questions: [] };
+    const out = [], errs = [];
+    obj.questions.forEach((raw, i) => {
+      const id = raw && typeof raw.id === "string" ? raw.id : "#" + i;
+      if (!/^P-/.test(id)) return errs.push(id + ": id は P- で始めます");
+      const n = raw.answer;
+      if (!Number.isInteger(n) || n < 1 || n > 5) return errs.push(id + ": answer は1〜5です");
+      const q = { id: id, cert: certId, domain: raw.domain, task: raw.task, type: raw.type, source: String(raw.source || ""),
+        question: String(raw.question || ""), explanation: String(raw.explanation || "解説は、テキストや解答速報で確認してください。"),
+        refs: [PACK_REF], checked: "2000-01-01", rev: 1, status: "past", past: true };
+      if (raw.type === "combo") {
+        const right = Array.isArray(raw.combos) && Array.isArray(raw.combos[n - 1]) ? raw.combos[n - 1] : [];
+        q.statements = (Array.isArray(raw.statements) ? raw.statements : []).map((s, k) => ({
+          text: String((s && s.text) || ""), ok: right.indexOf(KANA[k]) >= 0, why: String((s && s.why) || NO_WHY) }));
+        q.combos = raw.combos;
+      } else if (raw.type === "pick") {
+        q.choices = Array.isArray(raw.choices) ? raw.choices.map(String) : [];
+        q.answer = [n - 1];
+      }
+      const e = validateQuestions([q], exam);
+      if (e.length) return errs.push.apply(errs, e);
+      out.push(q);
+    });
+    return { errs: errs, questions: out, title: String(obj.title || "過去問") };
   }
 
   function validateCards(list) {
@@ -273,7 +312,7 @@ const Logic = (function () {
 
   // ---------- 確認済み ----------
   const verifiedKey = (q) => q.id + "@" + (q.rev || 1);
-  const isVerified = (q, verified) => q.status === "verified" || !!(verified && verified[verifiedKey(q)]);
+  const isVerified = (q, verified) => q.status === "verified" || q.status === "past" || !!(verified && verified[verifiedKey(q)]);
 
   // ---------- 文中のサービス名を探す（解説の下線用） ----------
   // 長い名前を優先し、重ならないように選ぶ。英数字の語は、前後が英数字なら一致させない（XS3 の S3 など）。
@@ -353,6 +392,6 @@ const Logic = (function () {
 
   return { KANA, comboAnswer, comboLabel, CALC, validateQuestions, validateCards, isCorrect, togglePick, shuffledOrder, choiceLabel, dayStr, addDays,
     REVIEW_GAP, GRADUATE, applyAnswer, markLucky, CAUSES, setCause, causeTable, domainStats,
-    verifiedKey, isVerified, findCardTerms, safeParse, BACKUP_APP, makeBackup, checkBackup, sanitize, isFlagged };
+    verifiedKey, isVerified, findCardTerms, safeParse, BACKUP_APP, makeBackup, checkBackup, sanitize, isFlagged, readPack };
 })();
 if (typeof module !== "undefined") module.exports = Logic; else window.Logic = Logic;

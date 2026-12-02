@@ -70,6 +70,7 @@
         <button class="big half" id="go-mini">10問ミニテスト<small>すきま時間に1セット</small></button>
         <button class="big half" id="go-starred">★気になる問題<small><span id="starred-count">0</span>問</small></button>
       </div>
+      <button class="big hidden" id="go-past">過去問を解く（<span id="past-count">0</span>問）<small id="past-sub"></small></button>
       <button class="big hidden" id="go-drill">記述ドリル（○×）<small>記述を1つずつ「正しい／誤り」で答える。1問10秒</small></button>
       <button class="big" id="go-review">間違えた問題を復習（今日 <span class="num" id="review-count">0</span>問）<small id="review-sub"></small></button>
       <button class="big" id="go-records">記録を見る<small id="lbl-records">分野別の正答率と、間違えた原因</small></button>
@@ -302,6 +303,16 @@
         <button class="plain wide" id="bk-paste-go">この文字を読み込む</button>
       </div>
       <p class="bk-msg hidden" id="bk-in-msg" role="status"></p>
+      <div id="pk-box" class="hidden">
+        <h3>過去問ファイルを取り込む</h3>
+        <p class="bk-hint">過去問は、このスマホのブラウザの中にだけ入ります。公開サイトやバックアップのファイルには入りません。</p>
+        <p class="bk-last" id="pk-now"></p>
+        <div class="bk-row">
+          <label class="plain file-btn">ファイルを選ぶ<input type="file" id="pk-file" accept=".json,application/json,text/plain" class="sr-only"></label>
+          <button class="plain hidden" id="pk-del">取り込んだ過去問を消す</button>
+        </div>
+        <p class="bk-msg hidden" id="pk-msg" role="status"></p>
+      </div>
       <div class="confirm hidden" id="bk-confirm">
         <p id="bk-confirm-text"></p>
         <div class="row">
