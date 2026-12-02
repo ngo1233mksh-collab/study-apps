@@ -1,0 +1,303 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>クラウド資格 学習アプリ</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="theme-color" content="#f3f5f8">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="クラウド資格">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap" rel="stylesheet">
+  <!-- 見た目は ITパスポート版と同じ（style.css）。このアプリで足した部品は app.css -->
+  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="app.css">
+</head>
+<body data-screen="top-screen">
+  <header class="bar">
+    <div class="bar-in">
+      <button class="to-top" data-top>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+        トップに戻る
+      </button>
+      <h1 id="app-title">クラウド資格 学習アプリ</h1>
+    </div>
+  </header>
+
+  <main>
+    <!-- トップ画面 -->
+    <section id="top-screen" class="menu">
+      <div class="a2hs hidden" id="a2hs">
+        <strong>ホーム画面に追加すると、アプリのように使えます</strong>
+        <p id="a2hs-how"></p>
+        <button class="text-link" id="a2hs-close">閉じる</button>
+      </div>
+      <div class="today" id="today">
+        <div class="td-top">
+          <div class="td-exam" id="td-exam"></div>
+          <button class="text-link" id="td-edit">試験日を決める</button>
+        </div>
+        <div class="td-form hidden" id="td-form">
+          <input type="date" id="td-date" aria-label="試験日">
+          <button class="plain" id="td-save">決める</button>
+          <button class="text-link" id="td-clear">消す</button>
+        </div>
+        <div class="td-row">
+          <div class="td-stats">
+            <span>今日 <b id="td-n">0</b> 問</span>
+            <span>連続 <b id="td-streak">0</b> 日</span>
+          </div>
+          <div class="td-week" id="td-week" aria-label="最近7日に解いた問題の数"></div>
+        </div>
+      </div>
+      <details class="range">
+        <summary><span class="range-h">出題範囲</span><span id="range-label"></span><span class="range-edit">変える</span></summary>
+        <div class="range-body">
+          <div class="range-row"><span>分野</span><div class="seg" id="range-domain"></div></div>
+          <div class="range-row"><span>タスク</span><select class="topic-sel" id="range-task" aria-label="タスク"></select></div>
+          <div class="range-row"><span>順番</span><div class="seg" id="range-order"></div></div>
+        </div>
+      </details>
+      <button class="big primary" id="go-random">問題を解く<small>出題範囲の<span id="total-count">0</span>問から出題します</small></button>
+      <div class="half-row">
+        <button class="big half" id="go-mini">10問ミニテスト<small>すきま時間に1セット</small></button>
+        <button class="big half" id="go-starred">★気になる問題<small><span id="starred-count">0</span>問</small></button>
+      </div>
+      <button class="big" id="go-review">間違えた問題を復習（今日 <span class="num" id="review-count">0</span>問）<small id="review-sub"></small></button>
+      <button class="big" id="go-records">記録を見る<small>分野別の正答率と、間違えた原因</small></button>
+      <button class="big" id="go-cards">サービス早見カード（<span id="card-count">0</span>枚）<small>似たサービスとの違い・フラッシュカード</small></button>
+      <button class="small-link" id="go-backup">記録のバックアップ（保存・戻す）<span id="backup-sub"></span></button>
+      <p class="top-note" id="top-note"></p>
+    </section>
+
+    <!-- 問題画面 -->
+    <section id="question-screen" class="card hidden">
+      <div class="ex-head">
+        <div class="meta" id="q-meta"></div>
+        <button class="flag qstar" id="q-star" aria-pressed="false">☆ 気になる</button>
+      </div>
+      <p class="badge-unv hidden" id="q-status">未確認の問題（根拠を読んで確かめると「確認済み」にできます）</p>
+      <p class="question" id="q-text"></p>
+      <p class="picks hidden" id="q-picks"></p>
+      <div class="choices" id="q-choices"></div>
+      <div class="actions hidden" id="q-submit-wrap"><button class="next" id="q-submit" disabled>答える</button></div>
+    </section>
+
+    <!-- 結果画面 -->
+    <section id="result-screen" class="hidden">
+      <div class="card">
+        <div id="r-judge" role="status"></div>
+        <p class="note hidden" id="r-note"></p>
+        <div class="r-tools">
+          <button class="plain hidden" id="lucky-btn">たまたま正解だった（復習に入れる）</button>
+          <button class="flag qstar" id="r-star" aria-pressed="false">☆ 気になる</button>
+        </div>
+        <div class="causes hidden" id="r-causes">
+          <strong>間違えた原因は？</strong>
+          <div class="seg" id="r-cause-btns"></div>
+          <p class="cause-hint">選ぶと、記録画面で「どの分野で、どんな間違いが多いか」が分かります。選ばずに進んでもかまいません。</p>
+        </div>
+        <dl class="answers">
+          <div><dt>正しい答え</dt><dd id="r-answer"></dd></div>
+          <div><dt>あなたの答え</dt><dd id="r-yours"></dd></div>
+        </dl>
+        <div class="explanation">
+          <strong>解説</strong>
+          <div id="r-explanation"></div>
+          <div class="termcard hidden" id="r-termcard" role="status"></div>
+        </div>
+        <div class="refs" id="r-refs"></div>
+        <p class="checked" id="r-checked"></p>
+        <div class="verify-box">
+          <button class="plain wide" id="r-verify">根拠を読んで、正しいと確認した</button>
+          <button class="text-danger" id="r-flag">この問題はおかしい</button>
+          <div class="flag-form hidden" id="r-flag-form">
+            <textarea id="r-flag-memo" class="bk-text" placeholder="どこがおかしいか、メモを書いておけます（なくてもよい）" aria-label="おかしい点のメモ"></textarea>
+            <div class="row2">
+              <button class="danger solid" id="r-flag-save">要修正にする</button>
+              <button class="plain" id="r-flag-cancel">やめる</button>
+            </div>
+            <p class="cause-hint">要修正にした問題は、直るまで出題されません。記録画面の「要修正の問題」に並びます。</p>
+          </div>
+          <p class="bk-msg hidden" id="r-flag-msg" role="status"></p>
+        </div>
+      </div>
+      <div class="actions"><button class="next" id="next-btn">次の問題へ</button></div>
+    </section>
+
+    <!-- 解く問題がないとき -->
+    <section id="empty-screen" class="hidden">
+      <div class="card">
+        <h2 id="empty-h">この範囲に問題がありません</h2>
+        <p style="margin:0;color:var(--mute)" id="empty-p"></p>
+        <button class="plain wide hidden" id="empty-all"></button>
+      </div>
+      <div class="actions"><button class="next" data-top>トップに戻る</button></div>
+    </section>
+
+    <!-- 10問ミニテストの結果 -->
+    <section id="mini-result-screen" class="hidden">
+      <div class="card">
+        <p class="sheet-cap">10問ミニテストの結果</p>
+        <div class="score-total"><span id="mr-score"></span><small id="mr-total"></small></div>
+        <p class="verdict-why" id="mr-msg"></p>
+        <ol class="mr-list" id="mr-list"></ol>
+        <p class="draft">△は「たまたま正解」にした問題です（正解の数には入れていません）。</p>
+      </div>
+      <div class="actions mr-actions"><button class="next" id="mr-again">もう一度10問</button><button class="plain wide" data-top>トップに戻る</button></div>
+    </section>
+
+    <!-- 記録画面 -->
+    <section id="records-screen" class="card hidden">
+      <h2>分野別の正答率</h2>
+      <div id="stats"></div>
+      <h2 class="rec-h">間違えた原因</h2>
+      <p class="stats-cap">数字を押すと、その問題の一覧が出ます。「未記入」は、原因を選ばずに進んだ回数です。</p>
+      <div class="cause-wrap"><table class="cause-table" id="cause-table"></table></div>
+      <div id="cause-list" class="hidden"></div>
+      <h2 class="rec-h">要修正の問題</h2>
+      <p class="stats-cap" id="flag-summary"></p>
+      <ol class="rec-list" id="flag-list"></ol>
+      <h2 class="rec-h">間違えた問題の記録</h2>
+      <p id="rec-summary"></p>
+      <ol class="rec-list" id="rec-list"></ol>
+      <div class="clear-box">
+        <button class="text-danger" data-ask="stats-confirm">正答率をリセットする</button>
+        <div class="confirm hidden" id="stats-confirm">
+          <p>正答率を消して、0からはかり直します。間違えた問題の記録と原因の記録は残ります。元に戻せません。</p>
+          <div class="row">
+            <button class="danger solid" id="stats-clear-yes">リセットする</button>
+            <button class="plain" data-cancel>やめる</button>
+          </div>
+        </div>
+      </div>
+      <div class="clear-box">
+        <button class="text-danger" data-ask="rec-confirm">間違えた問題と原因の記録を消す</button>
+        <div class="confirm hidden" id="rec-confirm">
+          <p>間違えた問題の記録と、間違えた原因の記録を、すべて消します。正答率は残ります。元に戻せません。</p>
+          <div class="row">
+            <button class="danger solid" id="rec-clear-yes">消す</button>
+            <button class="plain" data-cancel>やめる</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- サービス早見カード：一覧 -->
+    <section id="cards-screen" class="card hidden">
+      <h2>サービス早見カード</h2>
+      <div class="quiz-row">
+        <button class="next" id="go-flash">フラッシュカード</button>
+        <button class="plain" id="go-flash-ng">★苦手だけで練習</button>
+      </div>
+      <div class="flash-opts">
+        <div class="range-row"><span>範囲</span><select class="topic-sel" id="flash-group" aria-label="フラッシュカードの範囲"></select></div>
+        <div class="range-row"><span>向き</span><div class="seg" id="flash-dir"></div></div>
+      </div>
+      <div class="g-tools">
+        <input type="search" id="c-search" placeholder="さがす（例：S3、ストレージ）" aria-label="カードをさがす">
+        <button class="plain" id="c-ng-only" aria-pressed="false">★ 苦手だけ</button>
+      </div>
+      <p id="c-count" class="stats-cap"></p>
+      <div id="c-list"></div>
+    </section>
+
+    <!-- サービス早見カード：詳細 -->
+    <section id="card-detail-screen" class="hidden">
+      <div class="card svc">
+        <div class="ex-head">
+          <span class="meta" id="cd-group"></span>
+          <span class="badge-unv small hidden" id="cd-status">未確認</span>
+        </div>
+        <h2 class="svc-name" id="cd-name"></h2>
+        <p class="svc-one" id="cd-one"></p>
+        <h3 class="svc-h">使う場面</h3>
+        <ul class="svc-use" id="cd-use"></ul>
+        <div id="cd-not-wrap">
+          <h3 class="svc-h">似ているけど違う</h3>
+          <ul class="svc-not" id="cd-not"></ul>
+        </div>
+        <div class="refs" id="cd-refs"></div>
+        <p class="checked" id="cd-checked"></p>
+        <button class="plain wide" id="cd-verify">根拠を読んで、正しいと確認した</button>
+      </div>
+      <div class="actions"><button class="next" id="cd-back">カードの一覧に戻る</button></div>
+    </section>
+
+    <!-- フラッシュカード -->
+    <section id="flash-screen" class="hidden">
+      <p class="meta" id="fl-meta"></p>
+      <button class="flashcard" id="fl-card" aria-live="polite">
+        <span class="fl-side" id="fl-side"></span>
+        <span class="fl-main" id="fl-main"></span>
+        <span class="fl-sub" id="fl-sub"></span>
+        <span class="fl-hint" id="fl-hint">押すと、うらが見られます</span>
+      </button>
+      <div class="actions">
+        <div class="bk-row hidden" id="fl-judge">
+          <button class="plain" id="fl-ng">まだ</button>
+          <button class="next" id="fl-ok">覚えた</button>
+        </div>
+        <button class="next" id="fl-flip">めくる</button>
+      </div>
+    </section>
+    <section id="flash-result-screen" class="hidden">
+      <div class="card">
+        <p class="sheet-cap">フラッシュカードの結果</p>
+        <div class="score-total"><span id="fr-ok"></span><small id="fr-total"></small></div>
+        <p class="verdict-why" id="fr-msg"></p>
+      </div>
+      <div class="actions mr-actions"><button class="next" id="fr-again">もう一度</button><button class="plain wide" id="fr-back">カードの一覧に戻る</button></div>
+    </section>
+
+    <!-- 記録のバックアップ -->
+    <section id="backup-screen" class="card hidden">
+      <h2>記録のバックアップ</h2>
+      <p class="bk-lead">記録は、このスマホのブラウザの中にだけ入っています。スマホを変えるとき、ブラウザのデータを消すときは、先に保存しておくと安心です。</p>
+      <p class="bk-what">保存されるもの：正答率・間違えた問題・間違えた原因・確認済みの印・要修正の問題・気になる問題・カードの記録・毎日の記録と試験日・出題範囲</p>
+      <h3>保存する</h3>
+      <p class="bk-last" id="bk-last"></p>
+      <div class="bk-row">
+        <button class="next" id="bk-save">ファイルに保存</button>
+        <button class="plain" id="bk-copy">文字でコピー</button>
+      </div>
+      <p class="bk-hint">ファイルに保存できないときは「文字でコピー」を押して、メモアプリなどに貼り付けておいてください。</p>
+      <textarea id="bk-text" class="bk-text hidden" readonly aria-label="バックアップの文字"></textarea>
+      <p class="bk-msg hidden" id="bk-msg" role="status"></p>
+      <h3>保存した記録を戻す</h3>
+      <div class="bk-row">
+        <label class="plain file-btn">ファイルを選ぶ<input type="file" id="bk-file" accept=".json,application/json,text/plain" class="sr-only"></label>
+        <button class="plain" id="bk-paste-open">文字を貼り付ける</button>
+      </div>
+      <div id="bk-paste" class="hidden">
+        <textarea id="bk-in" class="bk-text" placeholder="コピーしておいた文字を、ここに貼り付けます" aria-label="バックアップの文字を貼り付ける"></textarea>
+        <button class="plain wide" id="bk-paste-go">この文字を読み込む</button>
+      </div>
+      <p class="bk-msg hidden" id="bk-in-msg" role="status"></p>
+      <div class="confirm hidden" id="bk-confirm">
+        <p id="bk-confirm-text"></p>
+        <div class="row">
+          <button class="danger solid" id="bk-yes">戻す</button>
+          <button class="plain" id="bk-no">やめる</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="data/certs.js"></script>
+  <script src="data/aws-clf/exam.js"></script>
+  <script src="data/aws-clf/questions.js"></script>
+  <script src="data/aws-clf/cards.js"></script>
+  <script src="logic.js"></script>
+  <script src="store.js"></script>
+  <script src="app.js"></script>
+  <script src="cardsui.js"></script>
+  <script src="backup.js"></script>
+</body>
+</html>

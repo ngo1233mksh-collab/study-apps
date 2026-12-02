@@ -1,0 +1,11 @@
+const test = require("node:test"); const assert = require("node:assert/strict");
+const mem = {};
+global.localStorage = { getItem: (k) => (k in mem ? mem[k] : null), setItem: (k, v) => { mem[k] = String(v); }, removeItem: (k) => { delete mem[k]; } };
+global.Logic = require("../logic.js");
+const Store = require("../store.js");
+test("キー名は cloudcert-<資格>-<名前>-v1", () => assert.equal(Store.key("aws-clf", "records"), "cloudcert-aws-clf-records-v1"));
+test("保存して読める", () => { Store.save("aws-clf", "records", { Q1: { wrong: 1 } }); assert.deepEqual(Store.load("aws-clf", "records", {}), { Q1: { wrong: 1 } }); });
+test("壊れた値は fallback", () => { mem["cloudcert-aws-clf-stats-v1"] = "{x"; assert.deepEqual(Store.load("aws-clf", "stats", {}), {}); });
+test("共通の設定は cloudcert-<名前>-v1", () => { Store.saveCommon("lastCert", "aws-clf"); assert.equal(mem["cloudcert-lastCert-v1"], '"aws-clf"'); assert.equal(Store.loadCommon("lastCert", null), "aws-clf"); });
+test("null を保存すると消える", () => { Store.save("aws-clf", "examDay", null); assert.equal(mem["cloudcert-aws-clf-examDay-v1"], undefined); });
+test("itpass- のキーには触らない", () => { mem["itpass-records-v1"] = "keep"; Store.save("aws-clf", "records", {}); assert.equal(mem["itpass-records-v1"], "keep"); });

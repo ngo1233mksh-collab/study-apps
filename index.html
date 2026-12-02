@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>資格の学習アプリ</title>
+  <meta name="theme-color" content="#f3f5f8">
+  <link rel="icon" href="cloudcert/icons/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    /* 入口のページ：2つのアプリを選ぶだけ。色や文字はアプリと同じ */
+    :root { --bg: #f3f5f8; --paper: #fff; --ink: #1b2540; --mute: #5b6478; --line: #d6dbe5; --blue: #2d5be3; }
+    @media (prefers-color-scheme: dark) { :root { --bg: #12161f; --paper: #1b2130; --ink: #e8ecf4; --mute: #a3acbf; --line: #343c50; --blue: #6b8ff0; } }
+    * { box-sizing: border-box; }
+    body { margin: 0; font: 17px/1.7 "BIZ UDPGothic", "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif; background: var(--bg); color: var(--ink); }
+    main { max-width: 560px; margin: 0 auto; padding: 32px 16px calc(32px + env(safe-area-inset-bottom)); }
+    h1 { font-size: 22px; margin: 0 0 4px; }
+    p.lead { color: var(--mute); margin: 0 0 20px; font-size: 15px; }
+    a.app { display: flex; align-items: center; gap: 16px; padding: 18px; margin-bottom: 12px; border-radius: 16px; border: 1px solid var(--line); background: var(--paper); color: inherit; text-decoration: none; }
+    a.app:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+    a.app img { width: 64px; height: 64px; border-radius: 14px; flex: none; }
+    a.app strong { display: block; font-size: 19px; }
+    a.app span { display: block; font-size: 14px; color: var(--mute); line-height: 1.5; }
+    .note { font-size: 13px; color: var(--mute); margin-top: 20px; line-height: 1.7; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>資格の学習アプリ</h1>
+    <p class="lead">使うアプリを選んでください。開いたあと、ブラウザの「ホーム画面に追加」で、アプリのように使えます。</p>
+    <a class="app" href="itpass/">
+      <img src="itpass/icons/icon-192.png" alt="">
+      <div><strong>ITパスポート</strong><span>IPA の公開問題（令和2〜6年度）で演習・模擬試験・用語集</span></div>
+    </a>
+    <a class="app" href="cloudcert/">
+      <img src="cloudcert/icons/icon-192.png" alt="">
+      <div><strong>クラウド資格（AWS クラウドプラクティショナー）</strong><span>オリジナル問題・ミス原因の記録・サービス早見カード</span></div>
+    </a>
+    <p class="note">学習の記録は、この端末のブラウザの中にだけ保存されます。ほかの人や、ほかの端末からは見えません。</p>
+  </main>
+</body>
+</html>

@@ -1,0 +1,71 @@
+/* このアプリで足した部品。色や文字は style.css（ITパスポート版と同じ）の変数を使う */
+
+.top-note { font-size: 13px; color: var(--mute); margin: 4px 0 0; }
+
+/* 未確認の印 */
+.badge-unv { background: var(--note); border-radius: 10px; padding: 8px 12px; font-size: 13.5px; font-weight: 700; margin: 0 0 14px; line-height: 1.5; }
+.badge-unv.small { display: inline-block; padding: 2px 10px; margin: 0; font-size: 12px; border-radius: 999px; }
+.badge-ok { color: var(--green); font-weight: 700; }
+
+/* 複数選択：選ぶ数 */
+.picks { font-weight: 700; font-size: 15px; color: var(--blue); margin: -6px 0 12px; }
+.picks.full { color: var(--green); }
+#q-submit:disabled { opacity: .45; cursor: default; }
+#q-submit-wrap { margin-top: 16px; }
+
+/* 根拠リンク・確かめた日 */
+.refs { margin-top: 16px; }
+.refs > strong { display: block; font-size: 15px; color: var(--mute); margin-bottom: 4px; }
+.refs a { display: block; padding: 10px 12px; margin-top: 6px; border: 1.5px solid var(--line); border-radius: 12px; color: var(--blue); font-weight: 700; font-size: 15px; line-height: 1.5; text-decoration: none; word-break: break-word; background: var(--paper); }
+.refs a .t::after { content: " ↗"; }
+.refs a small { display: block; font-weight: 400; color: var(--mute); font-size: 12px; word-break: break-all; }
+.checked { font-size: 13px; color: var(--mute); margin: 8px 0 0; }
+.verify-box { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); }
+.verify-box .plain:disabled { color: var(--green); border-color: var(--green); background: var(--green-soft); opacity: 1; }
+.flag-form { margin-top: 8px; }
+.row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 8px; }
+
+/* ミス原因 */
+.causes { background: var(--red-soft); border-radius: 12px; padding: 12px 14px; margin: 0 0 14px; }
+.causes > strong { display: block; font-size: 15px; margin-bottom: 8px; }
+.cause-hint { font-size: 12.5px; color: var(--mute); margin: 8px 0 0; line-height: 1.6; }
+.cause-wrap { overflow-x: auto; margin: 4px 0 8px; }
+.cause-table { width: 100%; border-collapse: collapse; font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.cause-table th, .cause-table td { border-bottom: 1px solid var(--line); padding: 6px 4px; text-align: center; }
+.cause-table th { font-size: 12px; color: var(--mute); font-weight: 700; line-height: 1.3; white-space: pre-line; vertical-align: bottom; }
+.cause-table td:first-child { white-space: nowrap; font-weight: 700; }
+.cause-table th:first-child, .cause-table td:first-child { text-align: left; }
+.cause-table td button { min-width: 40px; min-height: 36px; border-radius: 8px; border: 1.5px solid var(--line); background: var(--paper); font-weight: 700; }
+.cause-table td button.hot { border-color: var(--red); color: var(--red); background: var(--red-soft); }
+.cause-table td button:disabled { border-color: transparent; background: none; color: var(--mute); font-weight: 400; cursor: default; }
+.cause-table tr.sum td { font-weight: 700; }
+#cause-list { background: var(--bg); border-radius: 12px; padding: 10px 14px; margin-bottom: 8px; }
+#cause-list h3 { font-size: 15px; margin: 0 0 4px; }
+.solve-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.solve-row .plain { min-height: 36px; padding: 0 12px; font-size: 13px; flex: none; }
+.rec-list .flag-memo { display: block; font-size: 13px; color: var(--red); }
+
+/* サービス早見カード */
+.flash-opts { display: grid; gap: 8px; margin: 10px 0 6px; }
+.c-group { font-size: 14px; color: var(--mute); margin: 18px 0 4px; }
+.c-item { display: block; width: 100%; text-align: left; padding: 10px 4px; border: 0; border-top: 1px solid var(--line); background: none; font: inherit; color: inherit; cursor: pointer; }
+.c-item strong { font-size: 16px; }
+.c-item .st { color: #c98a00; margin-left: 6px; }
+.c-item .badge-unv { margin-left: 6px; vertical-align: 2px; }
+.c-item span.one { display: block; font-size: 14px; color: var(--mute); line-height: 1.5; }
+.svc-name { font-size: 22px; margin: 6px 0 2px; }
+.svc-one { font-size: 17px; font-weight: 700; margin: 0 0 8px; line-height: 1.6; }
+.svc-h { font-size: 14px; color: var(--mute); margin: 16px 0 4px; }
+.svc-use { margin: 0; padding-left: 1.2em; }
+.svc-not { list-style: none; margin: 0; padding: 0; }
+.svc-not li { padding: 8px 0; border-top: 1px solid var(--line); line-height: 1.6; }
+.svc-not button { border: none; background: none; padding: 0; font: inherit; font-weight: 700; color: var(--blue); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.termcard .more { border: none; background: none; padding: 0; color: var(--blue); font-weight: 700; font-size: 14px; text-decoration: underline; cursor: pointer; }
+
+.flashcard { display: flex; flex-direction: column; justify-content: center; gap: 10px; width: 100%; min-height: 300px; padding: 28px 22px; border-radius: 20px; border: 1.5px solid var(--line); background: var(--paper); text-align: center; box-shadow: 0 2px 0 var(--line); }
+.flashcard.back { border-color: var(--blue); }
+.fl-side { font-size: 12px; font-weight: 700; color: var(--mute); }
+.fl-main { font-size: 24px; font-weight: 700; line-height: 1.5; }
+.flashcard.desc .fl-main { font-size: 18px; }
+.fl-sub { font-size: 15px; color: var(--mute); line-height: 1.7; white-space: pre-line; }
+.fl-hint { font-size: 12px; color: var(--mute); }

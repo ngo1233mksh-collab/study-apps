@@ -1,0 +1,721 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ITパスポート 学習アプリ</title>
+  <!-- ホーム画面に追加したとき用 -->
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="theme-color" content="#f3f5f8">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="ITパス">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=BIZ+UDPGothic:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    /* ステップ4：見た目を整える（スマホで片手操作・読みやすさ優先）
+       色はここでまとめて決めています。 */
+    :root {
+      --bg: #f3f5f8;       /* 背景 */
+      --paper: #ffffff;    /* カードの白 */
+      --ink: #1b2540;      /* 文字の紺 */
+      --mute: #5b6478;     /* 補足の文字 */
+      --line: #d6dbe5;     /* 線 */
+      --blue: #2d5be3;     /* ボタンの青 */
+      --blue-soft: #e8eefc;
+      --red: #d9363e;      /* 不正解の赤 */
+      --green: #1e8a52;    /* 正解の緑 */
+      --green-soft: #e5f4ec;
+      --red-soft: #fdeceb;
+      --note: #fff6dc;     /* お知らせの黄色 */
+      --font: "BIZ UDPGothic", "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root:not([data-theme="light"]) {
+        --bg: #12161f; --paper: #1b2130; --ink: #e8ecf4; --mute: #a3acbf; --line: #343c50;
+        --blue: #6b8ff0; --blue-soft: #243152; --red: #ff6b70; --green: #4cc38a; --green-soft: #1d3328; --red-soft: #3a2226; --note: #3a3320;
+      }
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--ink);
+      line-height: 1.75;
+      font-size: 17px;
+      -webkit-text-size-adjust: 100%;
+    }
+    button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+    :focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+    .hidden { display: none !important; }
+
+    /* 上の帯：アプリ名と「トップに戻る」 */
+    .bar {
+      position: sticky; top: 0; z-index: 10;
+      background: var(--bg);
+      border-bottom: 1px solid var(--line);
+      padding: 10px 16px; padding-top: max(10px, env(safe-area-inset-top));
+    }
+    .bar-in { max-width: 560px; margin: 0 auto; display: flex; align-items: center; gap: 12px; min-height: 44px; }
+    .bar h1 { font-size: 16px; margin: 0; font-weight: 700; letter-spacing: .02em; }
+    .to-top {
+      display: inline-flex; align-items: center; gap: 6px;
+      min-height: 44px; padding: 0 16px;
+      border: 2px solid var(--blue); border-radius: 999px;
+      background: var(--paper); color: var(--blue);
+      font-weight: 700; font-size: 15px;
+    }
+    .to-top svg { width: 18px; height: 18px; }
+    body[data-screen="top-screen"] .to-top { display: none; }
+    body:not([data-screen="top-screen"]) .bar h1 { font-size: 13px; color: var(--mute); margin-left: auto; }
+
+    main { max-width: 560px; margin: 0 auto; padding: 16px 16px calc(24px + env(safe-area-inset-bottom)); }
+    .card { background: var(--paper); border-radius: 16px; padding: 20px 18px; border: 1px solid var(--line); }
+    .meta { font-size: 13px; color: var(--mute); font-weight: 700; margin-bottom: 6px; }
+    .source { font-size: 13px; color: var(--mute); margin-top: 16px; }
+
+    /* トップ画面 */
+    .menu { display: flex; flex-direction: column; gap: 12px; }
+    .big {
+      text-align: left; width: 100%;
+      padding: 18px 20px; border-radius: 16px;
+      border: 1px solid var(--line); background: var(--paper);
+      font-weight: 700; font-size: 19px;
+    }
+    .big small { display: block; font-weight: 400; font-size: 14px; color: var(--mute); margin-top: 2px; }
+    .big.primary { background: var(--blue); border-color: var(--blue); color: #fff; padding: 24px 20px; font-size: 21px; }
+    .big.primary small { color: rgba(255,255,255,.85); }
+    .big .num { color: var(--red); }
+
+    /* 問題画面 */
+    .question { font-size: 18px; margin: 0 0 18px; white-space: pre-line; }
+    .draft { font-size: 13px; color: var(--mute); margin-top: 8px; }
+    .choice span:last-child, .answers dd { white-space: pre-line; }
+
+    /* 出題範囲（トップ画面）：押すと開く */
+    .range { background: var(--paper); border: 1px solid var(--line); border-radius: 16px; }
+    .range summary { list-style: none; cursor: pointer; display: flex; align-items: center; gap: 10px; padding: 14px 18px; min-height: 52px; }
+    .range summary::-webkit-details-marker { display: none; }
+    .range-h { font-size: 13px; font-weight: 700; color: var(--mute); flex: none; }
+    #range-label { font-weight: 700; font-size: 15px; flex: 1; min-width: 0; }
+    .range-edit { font-size: 13px; font-weight: 700; color: var(--blue); flex: none; }
+    .range[open] .range-edit { visibility: hidden; }
+    .range-body { padding: 0 18px 16px; display: grid; gap: 12px; }
+    .range-row { display: grid; grid-template-columns: 3em 1fr; align-items: center; gap: 8px; }
+    .range-row > span { font-size: 13px; font-weight: 700; color: var(--mute); }
+    .seg { display: flex; flex-wrap: wrap; gap: 6px; }
+    .seg-btn { min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--paper); font-size: 14px; font-weight: 700; }
+    .seg-btn[aria-pressed="true"] { background: var(--blue); border-color: var(--blue); color: #fff; }
+
+    /* 正答率（記録画面） */
+    .stats-cap { margin: 0 0 6px; font-size: 13px; color: var(--mute); }
+    .stat-row { display: grid; grid-template-columns: 7.5em 1fr 3.2em; grid-template-areas: "name bar val" "sub sub sub"; align-items: center; column-gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); }
+    .stat-row.total .stat-name, .stat-row.total .stat-val { font-size: 17px; }
+    .stat-name { grid-area: name; font-weight: 700; font-size: 15px; }
+    .stat-bar { grid-area: bar; height: 10px; border-radius: 999px; background: var(--bg); overflow: hidden; }
+    .stat-bar span { display: block; height: 100%; background: var(--blue); border-radius: 999px; }
+    .stat-val { grid-area: val; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .stat-sub { grid-area: sub; font-size: 12.5px; color: var(--mute); }
+    .rec-h { margin-top: 24px; }
+
+    /* 図：問題冊子から切り出した画像。押すと元の大きさになり、横にスクロールできる */
+    .qfig { margin: 0 0 18px; background: #fff; border: 1px solid var(--line); border-radius: 12px; padding: 10px; overflow-x: auto; cursor: zoom-in; }
+    .qfig img { display: block; max-width: 100%; height: auto; margin: 0 auto; }
+    .qfig.zoom { cursor: zoom-out; }
+    .qfig.zoom img { max-width: none; width: auto; }
+    .qfig figcaption { font-size: 12px; color: #5b6478; text-align: center; margin-top: 6px; }
+
+    /* 用語：解説の中の下線ボタン、意味のカード、用語の一覧 */
+    .term {
+      border: none; background: none; padding: 0; font: inherit; color: var(--blue);
+      text-decoration: underline; text-decoration-style: dotted; text-underline-offset: 4px; text-decoration-thickness: 2px;
+    }
+    .termcard { margin-top: 12px; background: var(--paper); border: 1.5px solid var(--blue); border-radius: 12px; padding: 12px 14px; }
+    .termcard strong { display: block; color: var(--blue); font-size: 16px; margin: 0; }
+    .termcard p { margin: 4px 0 10px; font-size: 16px; line-height: 1.8; }
+    .star {
+      min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1.5px solid var(--line);
+      background: var(--paper); font-size: 14px; font-weight: 700; color: var(--mute);
+    }
+    .star[aria-pressed="true"] { border-color: #c98a00; color: #a66f00; background: #fff6dc; }
+    .q-terms { margin-top: 16px; }
+    .topic-sel { width: 100%; min-height: 40px; padding: 6px 10px; font: inherit; font-size: 15px; color: var(--ink); background: var(--paper); border: 1.5px solid var(--line); border-radius: 10px; }
+    .q-similar { margin-top: 16px; }
+    .q-similar > strong { display: block; font-size: 15px; color: var(--mute); }
+    .sim-topic { font-size: 13px; color: var(--mute); margin: 2px 0 6px; }
+    .sim-q { display: block; width: 100%; text-align: left; margin-top: 8px; padding: 10px 12px; font: inherit; color: var(--ink); background: var(--paper); border: 1.5px solid var(--line); border-radius: 12px; cursor: pointer; }
+    .sim-q:hover { border-color: var(--blue); }
+    .sim-meta { display: block; font-size: 13px; font-weight: 700; color: var(--blue); }
+    .sim-text { display: block; font-size: 15px; line-height: 1.5; margin-top: 2px; }
+    .topic-h { font-size: 16px; margin: 22px 0 2px; }
+    button.topic-row { grid-template-columns: 10.5em 1fr 3.2em; width: 100%; text-align: left; font: inherit; color: inherit; background: none; border: 0; border-top: 1px solid var(--line); cursor: pointer; }
+    .q-terms > strong { display: block; font-size: 15px; color: var(--mute); margin-bottom: 4px; }
+    .term-item { border-top: 1px solid var(--line); }
+    .term-item summary { list-style: none; cursor: pointer; padding: 12px 28px 12px 0; font-weight: 700; font-size: 16px; position: relative; }
+    .term-item summary::-webkit-details-marker { display: none; }
+    .term-item summary::after { content: "＋"; position: absolute; right: 4px; color: var(--mute); }
+    .term-item[open] summary::after { content: "－"; }
+    .term-item .st { color: #c98a00; margin-left: 6px; }
+    .term-item p { margin: 0 0 8px; font-size: 16px; line-height: 1.8; }
+    .term-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; color: var(--mute); padding-bottom: 12px; }
+    .g-tools { display: flex; gap: 8px; margin: 8px 0; }
+    .g-tools input {
+      flex: 1; min-width: 0; min-height: 48px; padding: 0 14px; font: inherit; font-size: 16px;
+      border: 1.5px solid var(--line); border-radius: 12px; background: var(--paper); color: var(--ink);
+    }
+    #g-star-only[aria-pressed="true"] { border-color: #c98a00; color: #a66f00; background: #fff6dc; }
+    #g-count { color: var(--mute); font-size: 14px; margin: 4px 0 8px; }
+
+    /* 表の問題：見出し行＋押せる行（元の試験の表と同じ並び） */
+    .table-mode { gap: 8px; }
+    .t-head, .choice.t-row {
+      display: grid; grid-template-columns: 32px repeat(var(--cols), minmax(0, 1fr));
+      gap: 10px; align-items: center;
+    }
+    .t-head { padding: 0 17.5px; font-size: 13px; font-weight: 700; color: var(--mute); text-align: center; line-height: 1.4; }
+    .choice.t-row { min-height: 56px; padding: 10px 16px; }
+    .t-row .mark { margin-top: 0; }
+    .t-row .cell { text-align: center; font-size: 15px; line-height: 1.5; }
+    .choices { display: flex; flex-direction: column; gap: 10px; }
+    .choice {
+      display: flex; align-items: flex-start; gap: 14px; width: 100%; text-align: left;
+      min-height: 60px; padding: 14px 16px;
+      border: 1.5px solid var(--line); border-radius: 14px; background: var(--paper);
+      font-size: 16px; line-height: 1.6;
+    }
+    .choice .mark {
+      flex: none; width: 32px; height: 32px; border-radius: 50%;
+      border: 2px solid var(--ink); display: grid; place-items: center;
+      font-weight: 700; font-size: 15px; margin-top: -2px;
+    }
+    .choice:active { border-color: var(--blue); background: var(--blue-soft); }
+    .choice:active .mark { background: var(--ink); color: var(--paper); }
+
+    /* 結果画面：赤ペンの丸付け */
+    #r-judge { display: flex; align-items: center; gap: 10px; font-size: 20px; font-weight: 700; margin: 0 0 12px; color: var(--red); }
+    #r-judge::before { content: ""; flex: none; width: 30px; height: 30px; }
+    #r-judge.result-ok { color: var(--green); }
+    #r-judge.result-ok::before {
+      border: 4px solid var(--green); border-radius: 50%;
+    }
+    #r-judge.result-ng::before {
+      background:
+        linear-gradient(45deg, transparent 44%, var(--red) 44%, var(--red) 56%, transparent 56%),
+        linear-gradient(-45deg, transparent 44%, var(--red) 44%, var(--red) 56%, transparent 56%);
+    }
+    .note { background: var(--note); border-radius: 10px; padding: 10px 14px; font-size: 16px; margin: 0 0 14px; font-weight: 700; }
+    .note.ng { background: var(--red-soft); color: var(--red); }
+    .note.ok { background: var(--green-soft); color: var(--green); }
+    .answers { margin: 0 0 16px; display: grid; gap: 8px; }
+    .answers div { display: grid; grid-template-columns: 6.5em 1fr; gap: 8px; font-size: 18px; line-height: 1.7; }
+    .answers dt { color: var(--mute); font-size: 15px; padding-top: 3px; }
+    .answers dd { margin: 0; font-weight: 700; }
+    .answers dd.wrong { color: var(--red); }
+    .explanation { background: var(--bg); padding: 16px 18px; border-radius: 12px; font-size: 18px; line-height: 1.9; }
+    .explanation strong { display: block; font-size: 15px; color: var(--mute); margin-bottom: 6px; }
+
+    /* 下に固定するボタン（親指が届く位置） */
+    .actions {
+      position: sticky; bottom: 0; z-index: 5;
+      margin: 16px -16px 0; padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+      background: linear-gradient(to top, var(--bg) 70%, transparent);
+    }
+    .next {
+      width: 100%; min-height: 56px; border: none; border-radius: 14px;
+      background: var(--blue); color: #fff; font-weight: 700; font-size: 18px;
+    }
+
+    /* 記録画面 */
+    h2 { font-size: 19px; margin: 0 0 4px; }
+    #rec-summary { color: var(--mute); margin: 0 0 12px; font-size: 15px; }
+    .rec-list { list-style: none; padding: 0; margin: 0 0 20px; counter-reset: r; }
+    .rec-list li { counter-increment: r; position: relative; padding: 12px 0 12px 2.2em; border-top: 1px solid var(--line); font-size: 16px; }
+    .rec-list li::before { content: counter(r); position: absolute; left: 0; top: 12px; width: 1.6em; text-align: center; font-weight: 700; color: var(--mute); }
+    .rec-list .count { display: block; font-size: 13px; color: var(--mute); margin-top: 2px; }
+    .danger { min-height: 48px; padding: 0 18px; border-radius: 12px; border: 1.5px solid var(--red); background: var(--paper); color: var(--red); font-weight: 700; }
+    .danger.solid { background: var(--red); color: #fff; }
+    .plain { min-height: 48px; padding: 0 18px; border-radius: 12px; border: 1.5px solid var(--line); background: var(--paper); font-weight: 700; }
+    .confirm { margin-top: 12px; background: var(--red-soft); padding: 14px; border-radius: 12px; }
+    .confirm p { margin: 0 0 12px; font-size: 15px; }
+    .confirm .row { display: flex; gap: 10px; }
+    .confirm .row button { flex: 1; }
+
+    /* 記録を消すボタン（小さめ） */
+    .clear-box { margin-top: 10px; }
+    .text-danger { border: none; background: none; padding: 8px 0; color: var(--red); font-size: 14px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+    .wide { width: 100%; margin-top: 10px; }
+
+    /* ホーム画面に追加の案内 */
+    .a2hs { background: var(--blue-soft); border: 1.5px solid var(--blue); border-radius: 16px; padding: 14px 16px 8px; }
+    .a2hs strong { display: block; font-size: 15px; }
+    .a2hs p { margin: 4px 0 0; font-size: 14.5px; }
+    .text-link { border: none; background: none; padding: 8px 0; color: var(--blue); font-size: 14px; font-weight: 700; text-decoration: underline; text-underline-offset: 3px; }
+
+    /* 正答率の切りかえ */
+    .stats-src { margin: 8px 0 6px; }
+
+    /* バックアップ */
+    .small-link { margin-top: 4px; min-height: 52px; border: 1.5px dashed var(--line); border-radius: 14px; background: none; font-size: 15px; font-weight: 700; color: var(--mute); }
+    .small-link span { display: block; font-weight: 400; font-size: 13px; }
+    .small-link span:empty { display: none; }
+    #backup-screen h3 { font-size: 16px; margin: 22px 0 6px; padding-top: 14px; border-top: 1px solid var(--line); }
+    .bk-lead { margin: 6px 0; font-size: 16px; }
+    .bk-what, .bk-hint, .bk-last { font-size: 13.5px; color: var(--mute); margin: 6px 0; }
+    .bk-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .bk-row .next, .bk-row .plain { min-height: 52px; font-size: 16px; }
+    .file-btn { display: grid; place-items: center; cursor: pointer; }
+    .sr-only { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+    .file-btn:focus-within { outline: 3px solid var(--blue); outline-offset: 2px; }
+    .bk-text { width: 100%; height: 120px; margin-top: 10px; padding: 10px; font: 12px/1.5 ui-monospace, monospace; border: 1.5px solid var(--line); border-radius: 10px; background: var(--bg); color: var(--ink); resize: vertical; }
+    .bk-msg { margin: 10px 0 0; padding: 10px 14px; border-radius: 10px; font-weight: 700; font-size: 15px; background: var(--green-soft); color: var(--green); }
+    .bk-msg.ng { background: var(--red-soft); color: var(--red); }
+
+    /* トップ：試験まで・今日の勉強 */
+    .today { background: var(--paper); border: 1px solid var(--line); border-radius: 16px; padding: 14px 18px; }
+    .td-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+    .td-exam { font-weight: 700; font-size: 16px; line-height: 1.4; }
+    .td-exam .td-big { font-size: 34px; font-variant-numeric: tabular-nums; margin: 0 2px; }
+    .td-exam small { display: block; font-weight: 400; font-size: 13px; color: var(--mute); }
+    .td-exam.td-none { font-weight: 400; font-size: 14px; color: var(--mute); padding-top: 8px; }
+    .td-top .text-link { flex: none; }
+    .td-form { display: flex; align-items: center; gap: 8px; margin-top: 8px; flex-wrap: wrap; }
+    .td-form input { min-height: 44px; padding: 0 10px; font: inherit; font-size: 16px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--paper); color: var(--ink); }
+    .td-form .plain { min-height: 44px; }
+    .td-row { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line); }
+    .td-stats { display: grid; gap: 2px; font-size: 14px; color: var(--mute); white-space: nowrap; }
+    .td-stats b { font-size: 20px; color: var(--ink); font-variant-numeric: tabular-nums; }
+    .td-week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; flex: 1; max-width: 230px; }
+    .td-col { display: grid; justify-items: center; gap: 2px; }
+    .td-v { font-size: 11px; color: var(--mute); min-height: 15px; font-variant-numeric: tabular-nums; }
+    .td-bar { width: 100%; max-width: 18px; height: 40px; background: var(--bg); border-radius: 5px; display: flex; align-items: flex-end; overflow: hidden; }
+    .td-bar i { display: block; width: 100%; background: var(--blue); border-radius: 5px; }
+    .td-l { font-size: 11px; color: var(--mute); }
+    .td-col:last-child .td-l { color: var(--ink); font-weight: 700; }
+    /* トップ：横に2つ並べるボタン */
+    .half-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .big.half { font-size: 16px; padding: 14px 16px; }
+    .big.half small { font-size: 13px; }
+    /* 気になる・たまたま正解 */
+    .r-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 14px; }
+    .r-tools .plain { min-height: 40px; font-size: 14px; padding: 0 14px; border-radius: 999px; }
+    .r-tools .plain:disabled { color: var(--green); border-color: var(--green); background: var(--green-soft); }
+    .r-tools .qstar { margin-left: auto; }
+    /* ミニテストの結果 */
+    .mr-list { list-style: none; padding: 0; margin: 8px 0 0; }
+    .mr-list li { display: grid; grid-template-columns: 2em 1fr; gap: 6px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 15px; }
+    .mr-mark { font-weight: 700; text-align: center; }
+    .mr-list .ok .mr-mark { color: var(--green); }
+    .mr-list .ng .mr-mark { color: var(--red); }
+    .mr-actions .wide { margin-top: 8px; }
+    /* 用語クイズ */
+    .quiz-row { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0 4px; }
+    .quiz-row .next, .quiz-row .plain { min-height: 52px; font-size: 15px; }
+    .quiz-row .plain:disabled { opacity: .5; }
+    .choice.right { border-color: var(--green); background: var(--green-soft); }
+    .choice.right .mark { background: var(--green); border-color: var(--green); color: #fff; }
+    .choice.wrongpick { border-color: var(--red); background: var(--red-soft); }
+    .choice:disabled { cursor: default; color: inherit; }
+    #qz-res { margin-top: 16px; }
+    #qz-judge { font-size: 20px; font-weight: 700; color: var(--red); }
+    #qz-judge.result-ok { color: var(--green); }
+    .qz-note { color: var(--red); font-weight: 700; font-size: 14px !important; }
+
+    /* 本番モード */
+    .big.exam { border: 2px solid var(--ink); }
+    .rules { margin: 8px 0 14px; padding-left: 1.2em; font-size: 16px; }
+    .rules li { margin-bottom: 4px; }
+    .passline { background: var(--bg); border-radius: 12px; padding: 12px 14px; font-size: 15px; margin-bottom: 16px; }
+    .passline strong { display: block; font-size: 14px; color: var(--mute); }
+    .ex-year { margin-bottom: 12px; }
+    .resume { background: var(--blue-soft); border-radius: 12px; padding: 14px; margin-bottom: 12px; }
+    .resume p { margin: 0 0 10px; font-weight: 700; }
+    .ex-hist { list-style: none; padding: 0; margin: 0; }
+    .ex-hist button { width: 100%; text-align: left; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 0 12px; padding: 12px 4px; border: none; border-top: 1px solid var(--line); background: none; }
+    .ex-hist .h-cats { font-size: 13px; color: var(--ink); font-variant-numeric: tabular-nums; }
+    .h-diff { font-size: 13px; margin-left: 8px; color: var(--mute); }
+    .h-diff.up { color: var(--green); }
+    .h-diff.down { color: var(--red); }
+    .ex-hist .h-res { grid-row: span 3; font-weight: 700; font-size: 14px; padding: 2px 12px; border-radius: 999px; }
+    .ex-hist .h-score { font-weight: 700; font-variant-numeric: tabular-nums; }
+    .ex-hist .h-date { font-size: 13px; color: var(--mute); }
+    .h-res.pass { color: var(--green); background: var(--green-soft); }
+    .h-res.fail { color: var(--red); background: var(--red-soft); }
+
+    .timer { margin-left: auto; font-weight: 700; font-size: 17px; font-variant-numeric: tabular-nums; padding: 6px 12px; border-radius: 10px; background: var(--paper); border: 1.5px solid var(--line); }
+    .timer.low { color: var(--red); border-color: var(--red); }
+    body[data-screen="exam-screen"] .bar h1, body[data-screen="exam-list-screen"] .bar h1 { display: none; }
+    .ex-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+    .ex-head .meta { margin: 0; }
+    .flag { flex: none; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1.5px solid var(--line); background: var(--paper); font-size: 14px; font-weight: 700; color: var(--mute); }
+    .flag[aria-pressed="true"] { border-color: #c98a00; color: #a66f00; background: #fff6dc; }
+    .choice.picked { border-color: var(--blue); background: var(--blue-soft); box-shadow: inset 0 0 0 1px var(--blue); }
+    .choice.picked .mark { background: var(--ink); color: var(--paper); }
+    .ex-nav { display: grid; grid-template-columns: 1fr 1fr 2fr; gap: 8px; }
+    .ex-nav .plain { min-height: 56px; }
+    .ex-sum { color: var(--mute); font-size: 15px; margin: 0 0 8px; }
+    .legend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; font-size: 13px; color: var(--mute); margin: 0 0 8px; }
+    .cell-demo { display: inline-block; position: relative; width: 16px; height: 16px; border-radius: 4px; border: 1.5px solid var(--line); background: var(--paper); margin-left: 6px; }
+    .grid-h { font-size: 13px; font-weight: 700; color: var(--mute); margin: 14px 0 6px; }
+    .qgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(46px, 1fr)); gap: 6px; }
+    .qgrid button { min-height: 46px; border-radius: 10px; border: 1.5px solid var(--line); background: var(--paper); font-weight: 700; font-size: 15px; font-variant-numeric: tabular-nums; position: relative; }
+    .qgrid .done, .cell-demo.done { background: var(--blue-soft); border-color: var(--blue); color: var(--blue); }
+    .qgrid .flagged::after, .cell-demo.flagged::after { content: ""; position: absolute; top: 3px; right: 3px; width: 8px; height: 8px; border-radius: 50%; background: #c98a00; }
+    .cell-demo.flagged::after { top: 2px; right: 2px; width: 6px; height: 6px; }
+    .qgrid .now { outline: 3px solid var(--ink); outline-offset: 1px; }
+    .qgrid .ok, .cell-demo.ok { background: var(--green-soft); border-color: var(--green); color: var(--green); }
+    .qgrid .ng, .cell-demo.ng { background: var(--red-soft); border-color: var(--red); color: var(--red); }
+    #exam-list-screen .danger.wide { margin-top: 20px; min-height: 56px; font-size: 17px; }
+
+    /* 結果：成績表 */
+    .sheet { margin-bottom: 12px; }
+    .sheet-cap { margin: 0; font-size: 14px; color: var(--mute); }
+    .verdict { font-size: 34px; font-weight: 700; letter-spacing: .08em; margin: 2px 0 0; }
+    .verdict.pass { color: var(--green); }
+    .verdict.fail { color: var(--red); }
+    .verdict-why { margin: 0 0 12px; font-size: 15px; font-weight: 700; }
+    .score-total { display: flex; align-items: baseline; gap: 6px; border-bottom: 2px solid var(--ink); padding-bottom: 8px; margin-bottom: 4px; }
+    .score-total span { font-size: 44px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+    .score-total small { color: var(--mute); font-size: 15px; }
+    .srow { display: grid; grid-template-columns: 1fr auto; grid-template-areas: "name val" "bar bar"; gap: 6px 10px; padding: 10px 0 24px; border-bottom: 1px solid var(--line); }
+    .srow .s-name { grid-area: name; font-weight: 700; }
+    .srow .s-name small { font-weight: 400; color: var(--mute); font-size: 13px; margin-left: 6px; }
+    .srow .s-val { grid-area: val; font-weight: 700; font-variant-numeric: tabular-nums; }
+    .srow .s-val.short { color: var(--red); }
+    .sbar { grid-area: bar; position: relative; height: 12px; border-radius: 999px; background: var(--bg); }
+    .sbar span { display: block; height: 100%; border-radius: 999px; background: var(--blue); }
+    .sbar span.short { background: var(--red); }
+    .sbar i { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--ink); }
+    .sbar i::after { content: attr(data-l); position: absolute; top: 20px; left: 50%; transform: translateX(-50%); font-size: 11px; font-style: normal; color: var(--mute); white-space: nowrap; }
+  </style>
+</head>
+<body data-screen="top-screen">
+  <header class="bar">
+    <div class="bar-in">
+      <button class="to-top" data-top>
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg>
+        トップに戻る
+      </button>
+      <h1>ITパスポート 学習アプリ</h1>
+      <span class="timer hidden" id="ex-timer" role="timer"></span>
+    </div>
+  </header>
+
+  <main>
+    <!-- トップ画面 -->
+    <section id="top-screen" class="menu">
+      <div class="a2hs hidden" id="a2hs">
+        <strong>ホーム画面に追加すると、アプリのように使えます</strong>
+        <p id="a2hs-how"></p>
+        <button class="text-link" id="a2hs-close">閉じる</button>
+      </div>
+      <div class="today" id="today">
+        <div class="td-top">
+          <div class="td-exam" id="td-exam"></div>
+          <button class="text-link" id="td-edit">試験日を決める</button>
+        </div>
+        <div class="td-form hidden" id="td-form">
+          <input type="date" id="td-date" aria-label="試験日">
+          <button class="plain" id="td-save">決める</button>
+          <button class="text-link" id="td-clear">消す</button>
+        </div>
+        <div class="td-row">
+          <div class="td-stats">
+            <span>今日 <b id="td-n">0</b> 問</span>
+            <span>連続 <b id="td-streak">0</b> 日</span>
+          </div>
+          <div class="td-week" id="td-week" aria-label="最近7日に解いた問題の数"></div>
+        </div>
+      </div>
+      <details class="range">
+        <summary><span class="range-h">出題範囲</span><span id="range-label"></span><span class="range-edit">変える</span></summary>
+        <div class="range-body">
+          <div class="range-row"><span>年度</span><div class="seg" id="range-year"></div></div>
+          <div class="range-row"><span>分野</span><div class="seg" id="range-cat"></div></div>
+          <div class="range-row"><span>テーマ</span><select class="topic-sel" id="range-topic" aria-label="テーマ"></select></div>
+          <div class="range-row"><span>順番</span><div class="seg" id="range-order"></div></div>
+        </div>
+      </details>
+      <button class="big primary" id="go-random">問題を解く<small>出題範囲の<span id="total-count">0</span>問から出題します</small></button>
+      <div class="half-row">
+        <button class="big half" id="go-mini">10問ミニテスト<small>すきま時間に1セット</small></button>
+        <button class="big half" id="go-starred">★気になる問題<small><span id="starred-count">0</span>問</small></button>
+      </div>
+      <button class="big" id="go-review">間違えた問題を復習（今日 <span class="num" id="review-count">0</span>問）<small id="review-sub"></small></button>
+      <button class="big exam" id="go-exam">本番モード（模擬試験）<small id="exam-sub">100問・120分。最後に合否の目安が出ます</small></button>
+      <button class="big" id="go-records">記録を見る<small>正答率と、間違えた問題の一覧</small></button>
+      <button class="big" id="go-glossary">用語集（<span id="term-count">0</span>語）<small>苦手に登録した用語：<span id="star-count">0</span>語</small></button>
+      <button class="small-link" id="go-backup">記録のバックアップ（保存・戻す）<span id="backup-sub"></span></button>
+    </section>
+
+    <!-- 用語集 -->
+    <section id="glossary-screen" class="card hidden">
+      <h2>用語集</h2>
+      <div class="quiz-row">
+        <button class="next" id="go-quiz">用語クイズ</button>
+        <button class="plain" id="go-quiz-star">★苦手だけでクイズ</button>
+      </div>
+      <p class="stats-cap">説明を読んで、どの用語かを4つから選びます。間違えた用語は「苦手」に登録されます。</p>
+      <div class="g-tools">
+        <input type="search" id="g-search" placeholder="用語をさがす（例：認証）" aria-label="用語をさがす">
+        <button class="plain" id="g-star-only" aria-pressed="false">★ 苦手だけ</button>
+      </div>
+      <p id="g-count"></p>
+      <div id="g-list"></div>
+      <p class="draft">※ 用語の説明は下書きです（未確認）</p>
+    </section>
+
+    <!-- 記録画面 -->
+    <section id="records-screen" class="card hidden">
+      <h2>正答率</h2>
+      <div id="stats"></div>
+      <div class="clear-box" id="stats-clear-area">
+        <button class="text-danger" data-ask="stats-confirm">正答率をリセットする</button>
+        <div class="confirm hidden" id="stats-confirm">
+          <p>正答率（ふだんの練習・模擬試験の両方）を消して、0からはかり直します。間違えた問題の記録と模擬試験の成績表は残ります。元に戻せません。</p>
+          <div class="row">
+            <button class="danger solid" id="stats-clear-yes">リセットする</button>
+            <button class="plain" data-cancel>やめる</button>
+          </div>
+        </div>
+      </div>
+      <div id="rec-exam-wrap" class="hidden">
+        <h2 class="rec-h">模擬試験の結果</h2>
+        <p class="stats-cap">押すと、成績表と問題ごとの見直しが見られます（新しい順・20回分）</p>
+        <ol class="ex-hist" id="rec-exam"></ol>
+      </div>
+      <h2 class="rec-h">間違えた問題の記録</h2>
+      <p id="rec-summary"></p>
+      <ol class="rec-list" id="rec-list"></ol>
+      <div class="clear-box" id="rec-clear-area">
+        <button class="danger" data-ask="rec-confirm">間違えた問題の記録を消す</button>
+        <div class="confirm hidden" id="rec-confirm">
+          <p>間違えた問題の記録を、すべて消します。正答率と模擬試験の結果は残ります。元に戻せません。</p>
+          <div class="row">
+            <button class="danger solid" id="rec-clear-yes">消す</button>
+            <button class="plain" data-cancel>やめる</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 記録のバックアップ -->
+    <section id="backup-screen" class="card hidden">
+      <h2>記録のバックアップ</h2>
+      <p class="bk-lead">記録は、このスマホのブラウザの中にだけ入っています。スマホを変えるとき、ブラウザのデータを消すとき、アプリの置き場所を変えるときは、先に保存しておくと安心です。</p>
+      <p class="bk-what">保存されるもの：正答率・間違えた問題・模擬試験の結果（途中の試験も）・苦手な用語・気になる問題・毎日の記録と試験日・出題範囲</p>
+
+      <h3>保存する</h3>
+      <p class="bk-last" id="bk-last"></p>
+      <div class="bk-row">
+        <button class="next" id="bk-save">ファイルに保存</button>
+        <button class="plain" id="bk-copy">文字でコピー</button>
+      </div>
+      <p class="bk-hint">ファイルに保存できないときは「文字でコピー」を押して、メモアプリなどに貼り付けておいてください。</p>
+      <textarea id="bk-text" class="bk-text hidden" readonly aria-label="バックアップの文字"></textarea>
+      <p class="bk-msg hidden" id="bk-msg" role="status"></p>
+
+      <h3>保存した記録を戻す</h3>
+      <div class="bk-row">
+        <label class="plain file-btn">ファイルを選ぶ<input type="file" id="bk-file" accept=".json,application/json,text/plain" class="sr-only"></label>
+        <button class="plain" id="bk-paste-open">文字を貼り付ける</button>
+      </div>
+      <div id="bk-paste" class="hidden">
+        <textarea id="bk-in" class="bk-text" placeholder="コピーしておいた文字を、ここに貼り付けます" aria-label="バックアップの文字を貼り付ける"></textarea>
+        <button class="plain wide" id="bk-paste-go">この文字を読み込む</button>
+      </div>
+      <p class="bk-msg hidden" id="bk-in-msg" role="status"></p>
+      <div class="confirm hidden" id="bk-confirm">
+        <p id="bk-confirm-text"></p>
+        <div class="row">
+          <button class="danger solid" id="bk-yes">戻す</button>
+          <button class="plain" id="bk-no">やめる</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 本番モード：はじめの画面 -->
+    <section id="exam-intro-screen" class="card hidden">
+      <h2>本番モード（模擬試験）</h2>
+      <ul class="rules">
+        <li>その年度の問題を、問1から順に解きます（本番は100問です。今の試験に合わない古い問題を省いた年度は、少し少なくなります）。</li>
+        <li>制限時間は120分です。時間になると、そこで採点します。</li>
+        <li>途中で正解は出ません。答え合わせは最後にまとめてします。</li>
+        <li>途中でトップに戻っても、続きから再開できます。この画面を離れている間は、時間は止まります。</li>
+      </ul>
+      <div class="passline">
+        <strong>合格の目安（1000点満点）</strong>
+        総合 600点以上、かつ ストラテジ系・マネジメント系・テクノロジ系がそれぞれ 300点以上
+      </div>
+      <div id="ex-resume" class="resume hidden">
+        <p id="ex-resume-text"></p>
+        <button class="next" id="ex-resume-btn">続きから解く</button>
+        <button class="text-danger" data-ask="ex-quit-confirm">この試験をやめる</button>
+        <div class="confirm hidden" id="ex-quit-confirm">
+          <p>途中の試験を、採点せずに消します。よろしいですか？</p>
+          <div class="row">
+            <button class="danger solid" id="ex-quit-yes">やめる</button>
+            <button class="plain" data-cancel>続ける</button>
+          </div>
+        </div>
+      </div>
+      <div id="ex-new">
+        <div class="range-row ex-year"><span>年度</span><div class="seg" id="ex-year"></div></div>
+        <button class="next" id="ex-start">試験を始める</button>
+      </div>
+      <div id="ex-hist-wrap" class="hidden">
+        <h2 class="rec-h">これまでの結果</h2>
+        <ol class="ex-hist" id="ex-hist"></ol>
+      </div>
+    </section>
+
+    <!-- 本番モード：問題 -->
+    <section id="exam-screen" class="hidden">
+      <div class="card">
+        <div class="ex-head">
+          <span class="meta" id="ex-meta"></span>
+          <button class="flag" id="ex-flag" aria-pressed="false">あとで見直す</button>
+        </div>
+        <p class="question" id="ex-text"></p>
+        <figure class="qfig hidden" id="ex-figure"><img alt=""><figcaption>図を押すと拡大します</figcaption></figure>
+        <div class="choices" id="ex-choices"></div>
+      </div>
+      <div class="actions ex-nav">
+        <button class="plain" id="ex-prev">前へ</button>
+        <button class="plain" id="ex-list">一覧</button>
+        <button class="next" id="ex-next">次へ</button>
+      </div>
+    </section>
+
+    <!-- 本番モード：問題の一覧と終了 -->
+    <section id="exam-list-screen" class="card hidden">
+      <h2>問題の一覧</h2>
+      <p class="ex-sum" id="ex-sum"></p>
+      <p class="legend"><span class="cell-demo done"></span>答えた <span class="cell-demo"></span>まだ <span class="cell-demo flagged"></span>あとで見直す</p>
+      <div id="ex-grid"></div>
+      <button class="danger solid wide" data-ask="ex-finish-confirm">解答を終了して採点する</button>
+      <div class="confirm hidden" id="ex-finish-confirm">
+        <p id="ex-finish-text"></p>
+        <div class="row">
+          <button class="danger solid" id="ex-finish-yes">採点する</button>
+          <button class="plain" data-cancel>まだ解く</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- 本番モード：結果 -->
+    <section id="exam-result-screen" class="hidden">
+      <div class="card sheet">
+        <p class="sheet-cap" id="xr-cap"></p>
+        <div class="verdict" id="xr-verdict"></div>
+        <p class="verdict-why" id="xr-why"></p>
+        <div class="score-total"><span id="xr-total"></span><small>/ 1000点</small></div>
+        <div id="xr-rows"></div>
+        <p class="draft">※ 本番の点数はIRTという方式で出すため、正解した数とぴったり同じにはなりません。ここでの点数は「正解の割合×1000」の目安です。</p>
+      </div>
+      <div class="card">
+        <h2>問題ごとの結果</h2>
+        <p class="legend"><span class="cell-demo ok"></span>正解 <span class="cell-demo ng"></span>不正解 <span class="cell-demo"></span>未回答</p>
+        <p class="ex-sum">番号を押すと、解説が見られます。間違えた問題は、明日の「間違えた問題を復習」に出ます。</p>
+        <div id="xr-grid"></div>
+      </div>
+      <div class="actions"><button class="next" data-top>トップに戻る</button></div>
+    </section>
+
+    <!-- 復習する問題がないとき -->
+    <section id="empty-screen" class="hidden">
+      <div class="card">
+        <h2 id="empty-h">復習する問題はありません</h2>
+        <p style="margin:0;color:var(--mute)" id="empty-p">間違えた問題は、ここに自動でたまります。</p>
+        <button class="plain wide hidden" id="empty-all"></button>
+      </div>
+      <div class="actions"><button class="next" id="empty-random">問題を解く</button></div>
+    </section>
+
+    <!-- 10問ミニテストの結果 -->
+    <section id="mini-result-screen" class="hidden">
+      <div class="card">
+        <p class="sheet-cap">10問ミニテストの結果</p>
+        <div class="score-total"><span id="mr-score"></span><small id="mr-total"></small></div>
+        <p class="verdict-why" id="mr-msg"></p>
+        <ol class="mr-list" id="mr-list"></ol>
+        <p class="draft">△は「たまたま正解」にした問題です（正解の数には入れていません）。</p>
+      </div>
+      <div class="actions mr-actions"><button class="next" id="mr-again">もう一度10問</button><button class="plain wide" data-top>トップに戻る</button></div>
+    </section>
+
+    <!-- 用語クイズ -->
+    <section id="quiz-screen" class="hidden">
+      <div class="card">
+        <div class="meta" id="qz-meta"></div>
+        <p class="question" id="qz-desc"></p>
+        <div class="choices" id="qz-choices"></div>
+        <div id="qz-res" class="hidden"></div>
+      </div>
+      <div class="actions"><button class="next hidden" id="qz-next">次の用語へ</button></div>
+    </section>
+
+    <!-- 問題画面 -->
+    <section id="question-screen" class="card hidden">
+      <div class="ex-head">
+        <div class="meta" id="q-meta"></div>
+        <button class="flag qstar" id="q-star" aria-pressed="false">☆ 気になる</button>
+      </div>
+      <p class="question" id="q-text"></p>
+      <figure class="qfig hidden" id="q-figure"><img alt=""><figcaption>図を押すと拡大します</figcaption></figure>
+      <div class="choices" id="q-choices"></div>
+      <div class="source" id="q-source"></div>
+    </section>
+
+    <!-- 結果画面 -->
+    <section id="result-screen" class="hidden">
+      <div class="card">
+        <div class="hidden" id="r-q"><div class="meta" id="r-qmeta"></div><p class="question" id="r-qtext"></p></div>
+        <div id="r-judge" role="status"></div>
+        <p class="note hidden" id="r-note"></p>
+        <div class="r-tools">
+          <button class="plain hidden" id="lucky-btn">たまたま正解だった（復習に入れる）</button>
+          <button class="flag qstar" id="r-star" aria-pressed="false">☆ 気になる</button>
+        </div>
+        <dl class="answers">
+          <div><dt>正しい答え</dt><dd id="r-answer"></dd></div>
+          <div><dt>あなたの答え</dt><dd id="r-yours"></dd></div>
+        </dl>
+        <figure class="qfig hidden" id="r-figure"><img alt=""><figcaption>図を押すと拡大します</figcaption></figure>
+        <div class="explanation">
+          <strong>解説</strong>
+          <div id="r-explanation"></div>
+          <div class="draft hidden" id="r-draft">※ この解説は下書きです（未確認）</div>
+          <div class="termcard hidden" id="r-termcard" role="status"></div>
+        </div>
+        <div class="q-terms hidden" id="r-terms-wrap">
+          <strong>この問題に出てきた用語</strong>
+          <div id="r-terms"></div>
+        </div>
+        <div class="q-similar hidden" id="r-similar-wrap">
+          <strong>同じテーマのほかの問題</strong>
+          <div class="sim-topic" id="r-similar-topic"></div>
+          <div id="r-similar"></div>
+        </div>
+        <div class="source" id="r-source"></div>
+      </div>
+      <div class="actions"><button class="next" id="next-btn">次の問題へ</button><button class="plain wide hidden" id="back-result">結果の一覧に戻る</button></div>
+    </section>
+  </main>
+
+  <script src="questions.js"></script>
+  <script src="topics.js"></script>
+  <script src="questions_r06_more.js"></script>
+  <script src="questions_r05.js"></script>
+  <script src="questions_r04.js"></script>
+  <script src="questions_r03.js"></script>
+  <script src="questions_r02.js"></script>
+  <script src="glossary.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
