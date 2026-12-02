@@ -325,6 +325,7 @@ const Logic = (function () {
   const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
   const ENTRY_OK = {
     records: isObj, stats: (v) => isObj(v) && typeof v.n === "number" && typeof v.c === "number",
+    drill: (v) => isObj(v) && typeof v.n === "number" && typeof v.c === "number",
     causes: isObj, verified: (v) => v === 1 || v === true, flags: isObj, qstars: (v) => v === 1 || v === true,
     cardMarks: isObj, daily: (v, k) => DATE_RE.test(k) && typeof v === "number" && v >= 0
   };

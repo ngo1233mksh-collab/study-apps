@@ -38,6 +38,7 @@
         <p id="a2hs-how"></p>
         <button class="text-link" id="a2hs-close">閉じる</button>
       </div>
+      <div class="cert-switch hidden" id="cert-switch"><label for="cert-select">資格</label><select class="topic-sel" id="cert-select"></select></div>
       <div class="today" id="today">
         <div class="td-top">
           <div class="td-exam" id="td-exam"></div>
@@ -59,8 +60,8 @@
       <details class="range">
         <summary><span class="range-h">出題範囲</span><span id="range-label"></span><span class="range-edit">変える</span></summary>
         <div class="range-body">
-          <div class="range-row"><span>分野</span><div class="seg" id="range-domain"></div></div>
-          <div class="range-row"><span>タスク</span><select class="topic-sel" id="range-task" aria-label="タスク"></select></div>
+          <div class="range-row"><span id="lbl-domain">分野</span><div class="seg" id="range-domain"></div></div>
+          <div class="range-row"><span id="lbl-task">タスク</span><select class="topic-sel" id="range-task" aria-label="タスク"></select></div>
           <div class="range-row"><span>順番</span><div class="seg" id="range-order"></div></div>
         </div>
       </details>
@@ -70,7 +71,7 @@
         <button class="big half" id="go-starred">★気になる問題<small><span id="starred-count">0</span>問</small></button>
       </div>
       <button class="big" id="go-review">間違えた問題を復習（今日 <span class="num" id="review-count">0</span>問）<small id="review-sub"></small></button>
-      <button class="big" id="go-records">記録を見る<small>分野別の正答率と、間違えた原因</small></button>
+      <button class="big" id="go-records">記録を見る<small id="lbl-records">分野別の正答率と、間違えた原因</small></button>
       <button class="big" id="go-cards">サービス早見カード（<span id="card-count">0</span>枚）<small>似たサービスとの違い・フラッシュカード</small></button>
       <button class="small-link" id="go-backup">記録のバックアップ（保存・戻す）<span id="backup-sub"></span></button>
       <p class="top-note" id="top-note"></p>
@@ -155,7 +156,7 @@
 
     <!-- 記録画面 -->
     <section id="records-screen" class="card hidden">
-      <h2>分野別の正答率</h2>
+      <h2 id="lbl-stats">分野別の正答率</h2>
       <div id="stats"></div>
       <h2 class="rec-h">間違えた原因</h2>
       <p class="stats-cap">数字を押すと、その問題の一覧が出ます。「未記入」は、原因を選ばずに進んだ回数です。</p>
@@ -294,6 +295,9 @@
   <script src="data/aws-clf/exam.js"></script>
   <script src="data/aws-clf/questions.js"></script>
   <script src="data/aws-clf/cards.js"></script>
+  <script src="data/khk-hanbai1/exam.js"></script>
+  <script src="data/khk-hanbai1/questions.js"></script>
+  <script src="data/khk-hanbai1/cards.js"></script>
   <script src="logic.js"></script>
   <script src="store.js"></script>
   <script src="app.js"></script>

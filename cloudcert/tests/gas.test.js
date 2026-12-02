@@ -39,3 +39,6 @@ test("CALC: どの作り方も、選択肢5つ・重複なし・正解を含む"
     }
   });
 });
+test("sanitize: 記述ドリルの記録は {n,c} の形だけ残す", () => {
+  assert.deepEqual(L.sanitize("drill", { "G-L1-001#0": { n: 2, c: 1 }, bad: "x", bad2: { n: "1" } }), { "G-L1-001#0": { n: 2, c: 1 } });
+});

@@ -17,7 +17,7 @@ const Store = (function () {
     loadCommon: (name, fallback) => get(commonKey(name), fallback),
     saveCommon: (name, v) => put(commonKey(name), v),
     // 資格ごとに保存しているものの名前（バックアップで使う）
-    NAMES: ["records", "stats", "causes", "verified", "flags", "qstars", "cardMarks", "range", "daily", "examDay"]
+    NAMES: ["records", "stats", "causes", "verified", "flags", "qstars", "cardMarks", "drill", "range", "daily", "examDay"]
   };
 })();
 if (typeof module !== "undefined") module.exports = Store; else window.Store = Store;

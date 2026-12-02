@@ -311,6 +311,30 @@ module.exports = [
     check("保存できたと表示", (await text(page, "#bk-msg")).includes("保存しました"));
     await page.evaluate(() => sessionStorage.removeItem("fakeClaude"));
   } },
+  { name: "資格の切り替え", run: async ({ page, check, shot, noOverflow, base }) => {
+    check("切り替えが出る", await vis(page, "#cert-switch"));
+    // AWS で1問間違えて記録を作る
+    await page.click("#go-random");
+    const q = await answerOf(page);
+    const w = [];
+    for (let i = 0; i < q.choices.length && w.length < q.answer.length; i++) if (q.answer.indexOf(i) < 0) w.push(i);
+    await clickOrig(page, w);
+    if (await vis(page, "#q-submit-wrap")) await page.click("#q-submit");
+    await page.goto(base);
+    await page.selectOption("#cert-select", "khk-hanbai1");
+    await page.waitForLoadState("load");
+    check("題名が高圧ガスになる", (await text(page, "#app-title")).includes("高圧ガス"));
+    check("呼び方が「科目」", (await text(page, "#lbl-domain")) === "科目");
+    check("早見カードのボタンは隠れる", !(await vis(page, "#go-cards")));
+    check("AWS の記録は混ざらない", (await text(page, "#review-sub")).includes("翌日・3日後"));
+    await page.click("details.range summary");
+    await shot("gas-top");
+    await noOverflow("高圧ガスのトップ");
+    await page.selectOption("#cert-select", "aws-clf");
+    await page.waitForLoadState("load");
+    check("AWS に戻せる", (await text(page, "#app-title")).includes("AWS"));
+    check("AWS の記録は残っている", (await text(page, "#review-sub")).includes("あとで出る問題 1問"));
+  } },
   { name: "空の範囲", run: async ({ page, check, shot }) => {
     // 問題がまだないタスクを選ぶ
     const empty = await page.evaluate(() => {

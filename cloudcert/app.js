@@ -5,7 +5,8 @@
 // ---------- 資格のデータ ----------
 // 資格を足すときは、data/<id>/ のファイルを index.html で読み込み、ここに1行足す。
 const DATA = {
-  "aws-clf": { exam: EXAM_AWS_CLF, questions: QUESTIONS_AWS_CLF, cards: CARDS_AWS_CLF }
+  "aws-clf": { exam: EXAM_AWS_CLF, questions: QUESTIONS_AWS_CLF, cards: CARDS_AWS_CLF },
+  "khk-hanbai1": { exam: EXAM_KHK_HANBAI1, questions: QUESTIONS_KHK_HANBAI1, cards: CARDS_KHK_HANBAI1 }
 };
 const certId = (function () {
   const last = Store.loadCommon("lastCert", null);
@@ -20,10 +21,14 @@ QUESTIONS.forEach((q) => { QMAP[q.id] = q; });
 const TASKS = {};
 EXAM.domains.forEach((d) => d.tasks.forEach((t) => { TASKS[t.id] = t; }));
 const domainName = (n) => (EXAM.domains.find((d) => d.n === n) || {}).name || "";
+// 資格ごとの呼び方（AWS：分野1・タスク 1.1 ／ 高圧ガス：法令・テーマ名）
+const LBL = Object.assign({ domain: "分野", task: "タスク", named: false }, EXAM.labels);
+const dLabel = (n) => (LBL.named ? domainName(n) : LBL.domain + n);
+const tLabel = (id) => (LBL.named ? (TASKS[id] || {}).name || id : LBL.task + " " + id);
 
 // ---------- 記録（資格ごと） ----------
 const DEFAULTS = {
-  records: {}, stats: {}, causes: {}, verified: {}, flags: {}, qstars: {}, cardMarks: {},
+  records: {}, stats: {}, causes: {}, verified: {}, flags: {}, qstars: {}, cardMarks: {}, drill: {},
   range: { domain: "all", task: "all", order: "random" }, daily: {}, examDay: null
 };
 const S = {};
@@ -75,7 +80,7 @@ const starredQuestions = () => rangeQuestions().filter((q) => S.qstars[q.id]);
 
 function rangeLabel() {
   const r = S.range, parts = [];
-  parts.push(r.task !== "all" ? "タスク " + r.task : r.domain === "all" ? "すべての分野" : "分野" + r.domain + "（" + domainName(r.domain) + "）");
+  parts.push(r.task !== "all" ? tLabel(r.task) : r.domain === "all" ? "すべての" + LBL.domain : LBL.named ? domainName(r.domain) : dLabel(r.domain) + "（" + domainName(r.domain) + "）");
   parts.push(r.order === "number" ? "番号順" : "ランダム");
   return parts.join("・");
 }
@@ -97,17 +102,17 @@ function renderRange() {
       box.appendChild(b);
     });
   };
-  seg("range-domain", [["all", "すべて"]].concat(EXAM.domains.map((d) => [d.n, String(d.n)])), "domain");
+  seg("range-domain", [["all", "すべて"]].concat(EXAM.domains.map((d) => [d.n, LBL.named ? d.name : String(d.n)])), "domain");
   seg("range-order", [["random", "ランダム"], ["number", "番号順"]], "order");
   const sel = el("range-task");
   sel.innerHTML = "";
-  sel.appendChild(new Option("すべてのタスク", "all"));
+  sel.appendChild(new Option("すべての" + LBL.task, "all"));
   EXAM.domains.filter((d) => r.domain === "all" || d.n === r.domain).forEach((d) => {
     const og = document.createElement("optgroup");
-    og.label = "分野" + d.n + "　" + d.name + "（" + d.weight + "%）";
+    og.label = LBL.named ? d.name : "分野" + d.n + "　" + d.name + "（" + d.weight + "%）";
     d.tasks.forEach((t) => {
       const n = QUESTIONS.filter((q) => q.task === t.id && !Logic.isFlagged(q, S.flags)).length;
-      og.appendChild(new Option(t.id + " " + t.name + "（" + n + "問）", t.id));
+      og.appendChild(new Option((LBL.named ? "" : t.id + " ") + t.name + "（" + n + "問）", t.id));
     });
     sel.appendChild(og);
   });
@@ -262,7 +267,7 @@ function solveNow(q) {
 function metaText(q) {
   const label = mode === "review" ? "復習　" : mode === "starred" ? "★気になる　"
     : mode === "mini" ? "ミニテスト " + (mini.list.length + 1) + " / " + (mini.list.length + 1 + order.length) + "　" : "";
-  return label + "分野" + q.domain + "・タスク " + q.task + (q.type === "multi" ? "　複数選択" : "");
+  return label + dLabel(q.domain) + "・" + tLabel(q.task) + (q.type === "multi" ? "　複数選択" : q.type === "calc" ? "　計算" : "");
 }
 function setQStar(btn, id) {
   btn.setAttribute("aria-pressed", !!S.qstars[id]);
@@ -489,7 +494,7 @@ function showMiniResult() {
   mini.list.forEach((x) => {
     const q = QMAP[x.id];
     const li = make("li", x.ok && !x.lucky ? "ok" : "ng");
-    li.append(make("span", "mr-mark", x.ok ? (x.lucky ? "△" : "○") : "✕"), make("span", null, "タスク " + q.task + "　" + shortQ(q, 30)));
+    li.append(make("span", "mr-mark", x.ok ? (x.lucky ? "△" : "○") : "✕"), make("span", null, tLabel(q.task) + "　" + shortQ(q, 30)));
     ol.appendChild(li);
   });
   show("mini-result-screen");
@@ -520,7 +525,7 @@ function showRecords() {
   list.forEach((x) => {
     const li = make("li");
     const row = make("div", "solve-row");
-    row.append(make("span", null, "タスク " + x.q.task + "　" + shortQ(x.q, 40)));
+    row.append(make("span", null, tLabel(x.q.task) + "　" + shortQ(x.q, 40)));
     const b = make("button", "plain", "解く");
     b.addEventListener("click", () => solveNow(x.q));
     row.append(b);
@@ -548,7 +553,7 @@ function renderStats() {
   const n = ds.reduce((a, d) => a + d.n, 0), c = ds.reduce((a, d) => a + d.c, 0);
   box.appendChild(statRow("全体", n, c, true));
   ds.forEach((d) => box.appendChild(statRow(d.domain + ". " + domainName(d.domain), d.n, d.c)));
-  box.appendChild(make("p", "stats-cap", "「たまたま正解」は不正解として数えています。本番の配分：" + EXAM.domains.map((d) => "分野" + d.n + " " + d.weight + "%").join("・")));
+  box.appendChild(make("p", "stats-cap", "「たまたま正解」は不正解として数えています。本番の配分：" + EXAM.domains.map((d) => dLabel(d.n) + " " + d.weight + "%").join("・")));
 }
 function renderCauseTable() {
   const t = Logic.causeTable(QUESTIONS, misses(), S.causes);
@@ -558,13 +563,13 @@ function renderCauseTable() {
   const hr = make("tr");
   // 表は狭いので、見出しは短い言葉にする（押したときの一覧には正式な名前を出す）
   const SHORT = { knowledge: "知識\n不足", confusion: "用語の\n混同", misread: "読み\n違い", timeout: "時間\n切れ", none: "未記入" };
-  hr.append(make("th", null, "分野"));
+  hr.append(make("th", null, LBL.domain));
   cols.forEach((c) => { const th = make("th", null, SHORT[c[0]]); th.title = c[1]; hr.append(th); });
   tbl.appendChild(hr);
   const sum = {};
   EXAM.domains.forEach((d) => {
     const tr = make("tr");
-    const name = make("td", null, "分野" + d.n);
+    const name = make("td", null, dLabel(d.n));
     name.title = d.name;
     tr.append(name);
     const max = Math.max(1, ...cols.slice(0, 4).map((c) => t[d.n][c[0]]));
@@ -589,12 +594,12 @@ function renderCauseTable() {
 function showCauseList(domain, key, label) {
   const box = el("cause-list");
   box.innerHTML = "";
-  box.appendChild(make("h3", null, "分野" + domain + "・" + label));
+  box.appendChild(make("h3", null, dLabel(domain) + "・" + label));
   const ol = make("ol", "rec-list");
   QUESTIONS.filter((q) => q.domain === domain && ((S.causes[q.id] || {}).n || {})[key] > 0).forEach((q) => {
     const li = make("li");
     const row = make("div", "solve-row");
-    row.append(make("span", null, "タスク " + q.task + "　" + shortQ(q, 40)));
+    row.append(make("span", null, tLabel(q.task) + "　" + shortQ(q, 40)));
     const b = make("button", "plain", "解く");
     b.addEventListener("click", () => solveNow(q));
     row.append(b);
@@ -710,7 +715,28 @@ window.App = {
   }
 };
 
+// ---------- 資格の切り替え（2つ以上あるときだけ出す） ----------
+function initCertSwitch() {
+  const sel = el("cert-select");
+  CERTS.filter((c) => DATA[c.id]).forEach((c) => sel.appendChild(new Option(c.name, c.id)));
+  sel.value = certId;
+  el("cert-switch").classList.toggle("hidden", sel.options.length < 2);
+  sel.addEventListener("change", () => {
+    Store.saveCommon("lastCert", sel.value);
+    location.reload();
+  });
+  // 資格ごとの呼び方を、画面の固定の文字にも反映する
+  el("lbl-domain").textContent = LBL.domain;
+  el("lbl-task").textContent = LBL.task;
+  el("range-task").setAttribute("aria-label", LBL.task);
+  el("lbl-stats").textContent = LBL.domain + "別の正答率";
+  el("lbl-records").textContent = LBL.domain + "別の正答率と、間違えた原因";
+  // 早見カードがない資格では、カードのボタンを出さない
+  el("go-cards").classList.toggle("hidden", CARDS.length === 0);
+}
+
 // ---------- はじめ ----------
+initCertSwitch();
 renderRange();
 updateTop();
 initA2hs();
