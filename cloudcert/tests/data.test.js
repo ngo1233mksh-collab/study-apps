@@ -38,3 +38,15 @@ test("複数選択の正解は、選択肢の並びの最初に偏らない（�
   const m = QUESTIONS_AWS_CLF.filter((q) => q.type === "multi");
   assert.ok(m.some((q) => q.answer.some((a) => a >= 2)));
 });
+
+// ---------- 高圧ガス（第一種販売） ----------
+const { EXAM_KHK_HANBAI1 } = loadData("data/khk-hanbai1/exam.js", ["EXAM_KHK_HANBAI1"]);
+const { QUESTIONS_KHK_HANBAI1 } = loadData("data/khk-hanbai1/questions.js", ["QUESTIONS_KHK_HANBAI1"]);
+test("高圧ガス：問題データに誤りがない", () => assert.deepEqual(L.validateQuestions(QUESTIONS_KHK_HANBAI1, EXAM_KHK_HANBAI1), []));
+test("高圧ガス：計算問題の作り方が全部入っている", () => {
+  const gens = QUESTIONS_KHK_HANBAI1.filter((q) => q.type === "calc").map((q) => q.gen).sort();
+  assert.deepEqual(Array.from(gens), Object.keys(L.CALC).sort());
+});
+test("高圧ガス：記述の根拠に条文や資料の名前がある", () => {
+  QUESTIONS_KHK_HANBAI1.filter((q) => q.type === "combo").forEach((q) => q.statements.forEach((s, i) => assert.ok(s.ref, q.id + " の記述" + (i + 1) + " に ref がない")));
+});
